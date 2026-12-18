@@ -9,14 +9,12 @@ import { ProductCard } from "@/components/ProductCard";
 import { ProductGridSkeleton } from "@/components/skeleton";
 import { routes } from "@/lib/routes";
 import { SEO_LINK_GROUPS } from "@/data/catalogue";
-import { FREE_SHIPPING_THRESHOLD } from "@/data/home";
 import type { Category } from "@/data/products";
-import type { CatalogueFacets, CatalogueProduct, StorefrontBrand } from "@/lib/storefront/catalogue";
-import { BrandsRail, CatalogueHero, EditorialPair, ReassuranceStrip, ServiceStrip } from "./CatalogueSections";
+import type { CatalogueFacets, CatalogueProduct } from "@/lib/storefront/catalogue";
+import { CatalogueHero, ReassuranceStrip } from "./CatalogueSections";
 import { Filters } from "./Filters";
 import type { SortValue } from "./Filters";
 import { FiltersDrawer } from "./FiltersDrawer";
-import { UniverseCarousel } from "./UniverseCarousel";
 
 const CATEGORY_VALUES: Category[] = [
   "Visage",
@@ -47,7 +45,6 @@ export function CatalogueView({
   pageMark,
   pageAside,
   breadcrumbExtra,
-  brands = [],
   editorial = false,
 }: {
   initialQuery: string;
@@ -78,18 +75,9 @@ export function CatalogueView({
    * {label: "Marques", href: "/marques"} on a brand page. */
   breadcrumbExtra?: BreadcrumbItem;
   /**
-   * The brand list for the partners rail, resolved on the server by the page
-   * that turns `editorial` on. Passed down rather than fetched here: this is
-   * a client component, and a second round trip from the browser for data the
-   * server already had would be pure waste.
-   */
-  brands?: StorefrontBrand[];
-  /**
-   * Renders the full editorial catalogue: hero, universe carousel, the two
-   * banners, brands and services. Only /catalogue and /shop turn this on — a
-   * brand or category landing is already a filtered view, and repeating
-   * "Explorer nos univers" there would send the visitor back out of the very
-   * aisle they just chose.
+   * Renders the catalogue's own header: a compact hero and the reassurance
+   * strip. Only /catalogue and /shop turn this on — a brand or category
+   * landing is already a filtered view.
    */
   editorial?: boolean;
 }) {
@@ -208,15 +196,6 @@ export function CatalogueView({
       return next;
     });
      
-  }, []);
-
-  // Picking a universe from the carousel filters in place. Without the scroll
-  // the grid updates far below the fold and the click looks like it did
-  // nothing at all.
-  const selectCategoryAndScroll = useCallback((category: Category) => {
-    resetPaging();
-    setActiveCategories((prev) => (prev.size === 1 && prev.has(category) ? new Set() : new Set([category])));
-    setTimeout(() => gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   }, []);
 
   const selectBrand = useCallback((name: string) => {
@@ -363,12 +342,7 @@ export function CatalogueView({
         </div>
       )}
 
-      {editorial && (
-        <>
-          <UniverseCarousel facets={facets} onSelect={selectCategoryAndScroll} />
-          <ReassuranceStrip />
-        </>
-      )}
+      {editorial && <ReassuranceStrip />}
 
       <div
         className="catalogue-mobile-toolbar"
@@ -494,14 +468,6 @@ export function CatalogueView({
       </div>
 
       {drawerOpen && <FiltersDrawer {...filtersProps} onClose={() => setDrawerOpen(false)} resultCount={total} />}
-
-      {editorial && (
-        <>
-          <EditorialPair />
-          <BrandsRail brands={brands} />
-          <ServiceStrip freeFrom={FREE_SHIPPING_THRESHOLD} />
-        </>
-      )}
     </div>
   );
 }

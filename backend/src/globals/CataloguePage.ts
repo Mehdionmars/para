@@ -40,7 +40,10 @@ export const CataloguePage: GlobalConfig = {
     {
       name: 'brands',
       type: 'relationship',
-      admin: { description: 'Brands offered as a filter on the catalogue page.' },
+      admin: {
+        description:
+          "N'est plus utilisé par le filtre : le catalogue propose automatiquement toutes les marques qui ont au moins un produit publié.",
+      },
       hasMany: true,
       relationTo: 'brands',
     },

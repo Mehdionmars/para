@@ -446,7 +446,7 @@ export const COFFRETS_COPY = {
   "title": "Les coffrets cadeaux",
   "subtitle": "Des rituels prêts à offrir, emballés à la main dans nos boutiques.",
   "ctaLabel": "Tous les coffrets",
-  "ctaUrl": "/collections",
+  "ctaUrl": "/coffrets-et-cadeaux",
   "layout": "carousel",
   "visibleDesktop": 6,
   "visibleMobile": 3

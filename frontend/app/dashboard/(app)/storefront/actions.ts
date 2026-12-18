@@ -3,10 +3,12 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { promisify } from "node:util";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { payloadFetch } from "@/lib/dashboard/payload";
 import { canEditContent } from "@/lib/dashboard/roles";
 import { getSessionUser } from "@/lib/dashboard/payload";
+import { HOME_TAG } from "@/lib/storefront/homeContent";
+import { NAVIGATION_TAG, SITE_CHROME_TAG, THEME_TAG } from "@/lib/storefront/siteChromeContent";
 
 const execFileAsync = promisify(execFile);
 
@@ -24,6 +26,17 @@ async function resyncStorefrontContent(): Promise<void> {
     cwd: frontendDir,
     timeout: 30_000,
   });
+}
+
+/** The storefront reads each published global through a fetch tagged with
+ * its cache tag, so dropping that tag is what makes a publish visible. The
+ * CMS hook purges it too, through /api/revalidate, but only when
+ * REVALIDATE_SECRET is set; updateTag here does not depend on it, and the
+ * editor's next request waits for the fresh copy instead of a stale one. */
+function afterPublish(tag: string): { error?: string; warning?: string } {
+  updateTag(tag);
+  revalidatePath("/");
+  return {};
 }
 
 export type ProductSearchResult = { id: number; slug: string; name: string; brand: string };
@@ -101,15 +114,7 @@ export async function publishHome(data: Record<string, unknown>): Promise<{ erro
     return { error: body?.errors?.[0]?.message || "Échec de la publication." };
   }
 
-  try {
-    await resyncStorefrontContent();
-  } catch {
-    revalidatePath("/");
-    return { warning: "Publié dans Payload, mais la synchronisation du storefront a échoué — exécutez `npm run sync-cms` manuellement." };
-  }
-
-  revalidatePath("/");
-  return {};
+  return afterPublish(HOME_TAG);
 }
 
 // ---- Global chrome (Top Bar / Header / Footer) — same draft/publish shape
@@ -162,15 +167,7 @@ export async function publishSiteChrome(data: Record<string, unknown>): Promise<
     return { error: body?.errors?.[0]?.message || "Échec de la publication." };
   }
 
-  try {
-    await resyncStorefrontContent();
-  } catch {
-    revalidatePath("/");
-    return { warning: "Publié dans Payload, mais la synchronisation du storefront a échoué — exécutez `npm run sync-cms` manuellement." };
-  }
-
-  revalidatePath("/");
-  return {};
+  return afterPublish(SITE_CHROME_TAG);
 }
 
 // ---- Theme (site-wide colors) — same draft/publish shape, against the
@@ -223,15 +220,7 @@ export async function publishTheme(data: Record<string, unknown>): Promise<{ err
     return { error: body?.errors?.[0]?.message || "Échec de la publication." };
   }
 
-  try {
-    await resyncStorefrontContent();
-  } catch {
-    revalidatePath("/");
-    return { warning: "Publié dans Payload, mais la synchronisation du storefront a échoué — exécutez `npm run sync-cms` manuellement." };
-  }
-
-  revalidatePath("/");
-  return {};
+  return afterPublish(THEME_TAG);
 }
 
 // ---- Navigation (main nav + every mega menu) — same draft/publish shape,
@@ -284,13 +273,5 @@ export async function publishNavigation(data: Record<string, unknown>): Promise<
     return { error: body?.errors?.[0]?.message || "Échec de la publication." };
   }
 
-  try {
-    await resyncStorefrontContent();
-  } catch {
-    revalidatePath("/");
-    return { warning: "Publié dans Payload, mais la synchronisation du storefront a échoué — exécutez `npm run sync-cms` manuellement." };
-  }
-
-  revalidatePath("/");
-  return {};
+  return afterPublish(NAVIGATION_TAG);
 }

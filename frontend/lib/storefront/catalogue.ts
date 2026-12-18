@@ -27,8 +27,9 @@
 // `CatalogueFacets`, `StorefrontBrand` — so no component was touched.
 import { CMS_URL } from "@/lib/dashboard/constants";
 import { stockStatus } from "@/lib/dashboard/products-types";
-import { CATALOGUE_BRANDS, TAG_TO_CATEGORY } from "@/data/catalogue";
+import { TAG_TO_CATEGORY } from "@/data/catalogue";
 import type { Category, Product } from "@/data/products";
+import { brandFilterOptions, brandNamedBy } from "./brandFacets";
 import {
   resolveBadges,
   resolveBrandName,
@@ -298,7 +299,7 @@ function sortParam(sort: CatalogueQuery["sort"]): string {
  * over the whole catalogue in Node. The one deliberate change in meaning is
  * noted inline.
  */
-function buildWhere(query: CatalogueQuery): Record<string, unknown> {
+function buildWhere(query: CatalogueQuery, tagBrand?: string): Record<string, unknown> {
   const and: Record<string, unknown>[] = [...VISIBLE];
 
   if (query.maxPrice) and.push({ price: { less_than_equal: query.maxPrice } });
@@ -316,9 +317,8 @@ function buildWhere(query: CatalogueQuery): Record<string, unknown> {
   }
 
   if (query.tag) {
-    const brandMatch = CATALOGUE_BRANDS.find((b) => b.toLowerCase() === query.tag!.toLowerCase());
     const mappedCategory = TAG_TO_CATEGORY[query.tag];
-    if (brandMatch) and.push({ "brand.name": { equals: brandMatch } });
+    if (tagBrand) and.push({ "brand.name": { equals: tagBrand } });
     else if (mappedCategory) and.push({ category: { equals: mappedCategory } });
   }
 
@@ -387,14 +387,19 @@ async function fetchPage(
 }
 
 export async function fetchCatalogue(query: CatalogueQuery): Promise<CatalogueResult> {
-  const where = buildWhere(query);
   const sort = sortParam(query.sort);
   const wanted = query.limit || 24;
 
   // Facets and the first page are independent, so they go out together
-  // instead of one after the other.
+  // instead of one after the other — except when a tag might name a brand.
+  // Which brands exist is the facets' answer, so that one case waits for it;
+  // the request is the same cached one either way.
+  const facetsRequest = fetchFacets();
+  const tagBrand = query.tag ? brandNamedBy(query.tag, (await facetsRequest).brands) : undefined;
+  const where = buildWhere(query, tagBrand);
+
   const [facetsData, firstPage] = await Promise.all([
-    fetchFacets(),
+    facetsRequest,
     fetchPage(where, sort, Math.min(wanted, MAX_PER_REQUEST), 1),
   ]);
 
@@ -410,18 +415,12 @@ export async function fetchCatalogue(query: CatalogueQuery): Promise<CatalogueRe
   }
 
   const byCategory = new Map(facetsData.categories.map((c) => [c.value, c.count]));
-  const byBrandName = new Map(facetsData.brands.map((b) => [b.name.toLowerCase(), b.count]));
 
   return {
     facets: {
-      // Still the curated list from data/catalogue.ts rather than every brand
-      // in the database: the filter bar has always shown these ten, and the
-      // counts are simply now correct instead of derived from a truncated
-      // sample. /marques, which does want every brand, uses
-      // fetchAllBrandsWithCounts below.
-      brands: CATALOGUE_BRANDS.map((name) => ({ count: byBrandName.get(name.toLowerCase()) || 0, name })).filter(
-        (b) => b.count > 0,
-      ),
+      // Every brand actually on sale, from the same aggregate /marques reads —
+      // see lib/storefront/brandFacets.ts for why this is no longer a list.
+      brands: brandFilterOptions(facetsData.brands),
       categories: CATALOGUE_CATEGORIES.map((value) => ({ count: byCategory.get(value) || 0, value })),
       inStockCount: facetsData.inStockCount,
       totalCount: facetsData.totalCount,

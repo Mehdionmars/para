@@ -2333,148 +2333,33 @@ nav[aria-label^="Fil d"] a::after {
   }
 }
 
-/* --- Catalogue: "Explorer nos univers" carousel ---------------------------
-   The rail scrolls horizontally and snaps, so touch users get the same
-   one-card-at-a-time reading the arrows give a pointer user. Width is the
-   only animated property; animating a grid track or a flex-basis on nine
-   cards at once drops frames on mid-range Android, whereas width on a
-   `flex: none` item stays on the compositor's fast path. */
-.univers-rail {
-  display: flex;
-  gap: clamp(10px, 1.2vw, 16px);
-  list-style: none;
-  margin: 0;
-  padding: 0 0 6px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.univers-rail::-webkit-scrollbar {
-  display: none;
-}
-
-.univers-card {
-  flex: none;
-  position: relative;
-  height: clamp(230px, 26vw, 320px);
-  border-radius: 18px;
-  overflow: hidden;
-  background: var(--pdh-sand);
-  border: 1px solid var(--pdh-plum-tint);
-  scroll-snap-align: center;
-  /* Width, and it has to be: this card is a horizontal accordion whose
-     neighbours must yield the space it takes. A transform would scale the
-     photograph and the type inside it rather than re-proportion the row, and
-     nothing composited can move a sibling. Bounded to one row of cards. */
-  transition: width 0.55s cubic-bezier(0.22, 0.68, 0.24, 1);
-}
-
-.univers-shot {
-  transition: transform 0.7s cubic-bezier(0.22, 0.68, 0.24, 1);
-}
-.univers-card:hover .univers-shot,
-.univers-card:focus-within .univers-shot {
-  transform: scale(1.05);
-}
-
-/* Bottom-weighted so the type sits on the darkest part of the image and the
-   product still reads at the top of the frame. */
-.univers-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(38, 25, 48, 0.78) 0%, rgba(38, 25, 48, 0.28) 42%, rgba(38, 25, 48, 0) 72%);
-}
-
-.univers-body {
-  position: absolute;
-  inset: auto 0 0 0;
-  display: block;
-  padding: clamp(14px, 1.5vw, 20px);
-}
-
-.univers-name {
-  display: block;
-  font-family: var(--font-alta);
-  font-weight: 300;
-  font-size: clamp(16px, 1.7vw, 22px);
-  line-height: 1.2;
-}
-
-/* Collapsed cards keep only their name. The detail is faded and height-capped
-   rather than removed so the text never reflows mid-transition. */
-/* Animated on grid-template-rows rather than max-height.
-   max-height needed a number nobody could derive — 96px here, 120px on the
-   ritual cards — and that number is a guess about CMS copy: too small and a
-   longer description is silently clipped by the overflow, too large and the
-   easing spends its first frames travelling through empty space, so the
-   reveal reads as laggy. 0fr to 1fr resolves to the content's own height,
-   whatever the editor writes. */
-.univers-detail {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin-top: 6px;
-  opacity: 0;
-  transition: opacity 0.4s ease, grid-template-rows 0.55s cubic-bezier(0.22, 0.68, 0.24, 1);
-}
-/* min-height:0 is what actually lets a grid item shrink below its content. */
-.univers-detail > * {
-  overflow: hidden;
-  min-height: 0;
-}
-.univers-card[data-active="true"] .univers-detail {
-  opacity: 1;
-  grid-template-rows: 1fr;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .univers-card,
-  .univers-shot,
-  .univers-detail {
-    transition: none;
-  }
-  .univers-card:hover .univers-shot,
-  .univers-card:focus-within .univers-shot {
-    transform: none;
-  }
-}
-
-/* Arrows are a pointer affordance; touch users scroll the rail directly. */
-@media (max-width: 719px) {
-  .univers-arrows {
-    display: none !important;
-  }
-}
-
-/* --- Catalogue: hero, reassurance, editorial pair, brands, services ------ */
-
+/* --- Catalogue: compact hero and reassurance strip ----------------------
+   The hero is a slim band, not a banner: on a laptop the first products must
+   sit above the fold. The photograph is a narrow accent on desktop only; on a
+   phone it would just push the grid down. */
 .cat-hero {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0;
-  margin-top: clamp(18px, 2vw, 26px);
+  margin-top: clamp(12px, 1.4vw, 18px);
   border: 1px solid var(--pdh-plum-tint);
-  border-radius: 20px;
+  border-radius: 16px;
   overflow: hidden;
   background: var(--pdh-sand);
 }
 .cat-hero-copy {
-  padding: clamp(26px, 3.2vw, 52px);
+  padding: clamp(18px, 2.2vw, 28px) clamp(18px, 2.6vw, 34px);
   align-self: center;
 }
 .cat-hero-shot {
+  display: none;
   position: relative;
-  min-height: 190px;
 }
 @media (min-width: 900px) {
   .cat-hero {
-    /* Kept short on purpose: the brief's own note is that the hero must not
-       push the catalogue below the fold on a laptop. */
-    grid-template-columns: 1.15fr 1fr;
-    min-height: clamp(240px, 26vw, 320px);
+    grid-template-columns: 1fr minmax(0, 32%);
   }
   .cat-hero-shot {
-    min-height: 100%;
+    display: block;
   }
 }
 
@@ -2483,115 +2368,14 @@ nav[aria-label^="Fil d"] a::after {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 18px;
   list-style: none;
-  margin: clamp(22px, 2.6vw, 34px) 0 0;
-  padding: clamp(16px, 1.8vw, 22px) clamp(16px, 2vw, 26px);
+  margin: clamp(14px, 1.6vw, 20px) 0 0;
+  padding: clamp(14px, 1.6vw, 18px) clamp(16px, 2vw, 26px);
   border: 1px solid var(--pdh-plum-tint);
   border-radius: 16px;
   background: #fff;
 }
 @media (min-width: 900px) {
   .cat-promises {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.cat-editorial {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(14px, 1.8vw, 22px);
-  margin-top: clamp(38px, 4.4vw, 64px);
-}
-@media (min-width: 900px) {
-  .cat-editorial {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.cat-advice {
-  display: grid;
-  grid-template-columns: 1fr;
-  border: 1px solid var(--pdh-plum-tint);
-  border-radius: 20px;
-  overflow: hidden;
-  background: var(--pdh-sand);
-}
-.cat-advice-shot {
-  position: relative;
-  min-height: 170px;
-  order: -1;
-}
-@media (min-width: 560px) {
-  .cat-advice {
-    grid-template-columns: 1.25fr 1fr;
-  }
-  .cat-advice-shot {
-    order: 0;
-    min-height: 100%;
-  }
-}
-
-/* The inverted twin: a solid ink panel rather than a photo beside the copy,
-   so the pair reads as one system in two weights. Deliberately image-free —
-   every editorial shot in the library is already spoken for by a universe
-   card, and borrowing one would put the same photograph twice on one page. */
-.cat-routine {
-  position: relative;
-  border-radius: 20px;
-  overflow: hidden;
-  min-height: 260px;
-  display: flex;
-  align-items: flex-end;
-  background: linear-gradient(115deg, #2a1b38 0%, #3f2a52 55%, #52396a 100%);
-}
-
-.cat-brands {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  scrollbar-width: none;
-  scroll-snap-type: x proximity;
-}
-.cat-brands::-webkit-scrollbar {
-  display: none;
-}
-.cat-brand {
-  flex: none;
-  scroll-snap-align: start;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-width: clamp(140px, 18vw, 190px);
-  min-height: 88px;
-  padding: 14px 18px;
-  container-type: inline-size;
-  border: 1px solid var(--pdh-plum-tint);
-  border-radius: 14px;
-  background: #fff;
-  color: var(--pdh-ink);
-  text-align: center;
-  transition: border-color 0.22s ease, color 0.22s ease;
-}
-
-.cat-brand:hover {
-  border-color: var(--pdh-plum-divider);
-  color: var(--pdh-plum);
-}
-
-.cat-services {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 20px;
-  list-style: none;
-  margin: clamp(38px, 4.4vw, 64px) 0 0;
-  padding: clamp(18px, 2vw, 24px) clamp(16px, 2vw, 26px);
-  border-radius: 16px;
-  background: var(--pdh-sand);
-}
-@media (min-width: 900px) {
-  .cat-services {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -5834,20 +5618,18 @@ a.brand-wall-cell:focus-visible {
    contents. A `calc(50% - 50vw)` pull here would have double-counted and
    overflowed by a scrollbar's width.
 
-   --promo-band is the only thing to change to make this louder. It is warm
-   sand by default — the tone this storefront already uses for panels, so the
-   band reads as an interruption rather than as a second brand. The reference
-   this was modelled on uses a saturated yellow; that is one value away, and
-   it is deliberately a decision rather than a default, because "le comptoir
-   en plein jour" and "la parapharmacie discount" are a few hundred nanometres
-   apart on this axis. */
+   --promo-band is the only thing to change to make this louder. It is white,
+   like the rest of the home page, by request: the band used to be warm sand
+   (#faf5ea). While it is white it has nothing to separate from its
+   neighbours, so it takes the same vertical rhythm as any other section
+   instead of the extra padding a coloured band needs. */
 :root {
-  --promo-band: #faf5ea;
+  --promo-band: #fff;
 }
 
 .promo-band {
   background: var(--promo-band);
-  padding-block: clamp(30px, 4vw, 52px);
+  padding-block: var(--sec-pt, var(--sec-y)) var(--sec-pb, var(--sec-y));
 }
 
 /* `<main>` is unconstrained and each section centres itself, so the band has
@@ -5866,9 +5648,8 @@ a.brand-wall-cell:focus-visible {
   color: var(--pdh-ink);
 }
 
-/* The band is the one place on the page where product cards sit on a tint
-   rather than on white. Their photography is shot on white, so without this
-   every packshot would carry a visible square edge against the band. */
+/* Kept for when --promo-band is tinted again: packshots are shot on white,
+   and on a tint they would otherwise carry a visible square edge. */
 .promo-band .pdh-shot-wrap {
   background: #fff;
   border-radius: 12px;
@@ -6932,6 +6713,528 @@ a.brand-wall-cell:focus-visible {
 .service-tarifs {
   margin-top: 52px;
   max-width: 640px;
+}
+
+/* ============================================================
+   Home page spine
+   ============================================================
+   The seven fixed sections under the hero (page.tsx, components/home/spine).
+   Mobile first: below 768px every card row is a touch strip that bleeds to
+   the screen edge and scrolls inside itself, so nothing widens the page; from
+   768px the same lists become grids.
+
+   --home-cream is the brand-book cream, set here rather than read from
+   --pdh-cream because the live theme overrides that one to white. */
+.home-spine {
+  --home-cream: #f7eee5;
+}
+
+.spine-sec {
+  max-width: min(1280px, 100%);
+  margin: 0 auto;
+  padding: var(--sec-pt, var(--sec-y)) var(--sec-pad-x) var(--sec-pb, var(--sec-y));
+}
+
+.spine-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.spine-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.spine-rail-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.spine-link {
+  flex: none;
+  white-space: nowrap;
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--pdh-plum);
+  border-bottom: 1px solid var(--pdh-plum-divider);
+  padding-bottom: 3px;
+  text-decoration: none;
+}
+
+.spine-block + .spine-block,
+.rail + .spine-block {
+  margin-top: clamp(28px, 3.4vw, 44px);
+}
+
+.spine-subhead {
+  font-family: var(--font-alta);
+  font-weight: 300;
+  font-size: 18px;
+  line-height: var(--lh-card);
+  color: var(--pdh-ink);
+  margin: 0 0 14px;
+}
+
+.spine-meta {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--pdh-muted-text);
+  margin: 0;
+}
+
+/* ---- Strips and grids ---------------------------------------------- */
+.spine-strip {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  margin: 0 -14px;
+  padding: 0 14px 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 14px;
+  scrollbar-width: none;
+}
+
+.spine-strip::-webkit-scrollbar {
+  display: none;
+}
+
+/* `position: relative` makes each item the containing block of the
+   absolutely positioned .sr-only text inside it. Without it that text is
+   positioned against an ancestor outside the strip, escapes the strip's own
+   scrolling, and widens the whole page by the strip's hidden length. */
+.spine-strip > li {
+  position: relative;
+  flex: 0 0 var(--strip-w, 72%);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.spine-strip--brands {
+  --strip-w: 36%;
+}
+.spine-strip--aisles {
+  --strip-w: 42%;
+}
+.spine-strip--gifts {
+  --strip-w: 80%;
+}
+.spine-strip--services {
+  --strip-w: 84%;
+}
+
+@media (min-width: 768px) {
+  .spine-strip {
+    display: grid;
+    grid-template-columns: repeat(var(--strip-cols, 3), minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .spine-strip--brands {
+    --strip-cols: 6;
+  }
+  .spine-strip--aisles {
+    --strip-cols: 3;
+    row-gap: 24px;
+  }
+  .spine-strip--gifts,
+  .spine-strip--services {
+    --strip-cols: 3;
+    gap: 20px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .spine-strip--aisles {
+    --strip-cols: 6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spine-strip {
+    scroll-snap-type: none;
+  }
+}
+
+/* ---- Brand plates -------------------------------------------------- */
+.spine-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--pdh-ink);
+}
+
+.spine-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 88px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--pdh-plum-tint);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+/* ---- Aisle cards --------------------------------------------------- */
+.spine-aisle {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-decoration: none;
+  color: var(--pdh-ink);
+}
+
+.spine-aisle-shot {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  background: #fff;
+  border: 1px solid var(--pdh-plum-tint);
+  border-radius: 16px;
+  overflow: hidden;
+  transition: border-color 0.2s ease;
+}
+
+.spine-aisle-shot img {
+  padding: 12%;
+  transition: transform 0.4s ease;
+}
+
+.spine-aisle-label {
+  font-family: var(--font-alta);
+  font-weight: 300;
+  font-size: 17px;
+  line-height: var(--lh-card);
+}
+
+/* ---- Concern tabs -------------------------------------------------- */
+.spine-tabs {
+  display: flex;
+  gap: 24px;
+  margin: 0 -14px 18px;
+  padding: 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--pdh-plum-tint);
+}
+
+.spine-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .spine-tabs {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+}
+
+.spine-tab {
+  flex: none;
+  min-height: 44px;
+  margin-bottom: -1px;
+  padding: 10px 2px;
+  font-family: var(--font-poppins);
+  font-size: 14px;
+  white-space: nowrap;
+  color: var(--pdh-ink-soft);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.spine-tab[aria-selected="true"] {
+  color: var(--pdh-ink);
+  font-weight: 500;
+  border-bottom-color: var(--pdh-ink);
+}
+
+/* ---- Gift sets ----------------------------------------------------- */
+.spine-gift {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 12px;
+  background: var(--home-cream);
+  border-radius: 20px;
+}
+
+.spine-gift-shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #fff;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.spine-gift-shot img {
+  padding: 8%;
+}
+
+.spine-gift-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  flex: 1;
+  padding: 16px 8px 8px;
+}
+
+.spine-gift-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.spine-gift-brand {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pdh-muted-text);
+}
+
+.spine-gift-name {
+  margin: 0;
+  font-family: var(--font-alta);
+  font-weight: 300;
+  font-size: var(--fs-card);
+  line-height: var(--lh-card);
+  color: var(--pdh-ink);
+  text-wrap: balance;
+}
+
+.spine-gift-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 6px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.spine-gift-now {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--pdh-ink);
+}
+
+.spine-gift-was {
+  font-size: 14px;
+  color: var(--pdh-muted-text);
+}
+
+.spine-gift-saving {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pdh-plum);
+}
+
+.spine-gift-cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--pdh-plum);
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: var(--pdh-plum);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+/* The whole card is the link's hit area; the CTA stays the one focusable
+   element, so the card is announced once. */
+.spine-gift-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+/* ---- Services band ------------------------------------------------- */
+/* White like the rest of the page, so it keeps the same section rhythm; the
+   colour lives in the cards instead. --home-plum is the brand-book violet,
+   pinned for the same reason as --home-cream. */
+.spine-band {
+  --home-plum: #5e4074;
+  background: #fff;
+  padding-block: var(--sec-pt, var(--sec-y)) var(--sec-pb, var(--sec-y));
+}
+
+.spine-band-inner {
+  max-width: min(1280px, 100%);
+  margin: 0 auto;
+  padding-inline: var(--sec-pad-x);
+}
+
+.spine-service {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--home-plum);
+  color: #fff;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.spine-service .card-title {
+  color: #fff;
+}
+
+.spine-service .spine-meta {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.spine-service a:focus-visible {
+  outline-color: var(--home-cream);
+}
+
+.spine-service-shot {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.spine-service-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  padding: 18px 18px 20px;
+}
+
+.spine-service-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.spine-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.spine-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.spine-btn--solid {
+  background: var(--pdh-btn-bg);
+  color: var(--pdh-btn-text);
+}
+
+.spine-btn--line {
+  border: 1px solid var(--pdh-plum-border);
+  color: var(--pdh-plum);
+  background: transparent;
+}
+
+/* Inverted on the violet service cards. */
+.spine-service .spine-btn--solid {
+  background: var(--home-cream);
+  color: var(--home-plum);
+}
+
+.spine-service .spine-btn--line {
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #fff;
+}
+
+@media (max-width: 767px) {
+  .spine-sec {
+    padding: 26px 14px;
+  }
+
+  .spine-band {
+    padding-block: 26px;
+  }
+
+  .spine-band-inner {
+    padding-inline: 14px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .spine-tab:hover {
+    color: var(--pdh-ink);
+  }
+  .spine-brand:hover .spine-brand-mark,
+  .spine-aisle:hover .spine-aisle-shot {
+    border-color: var(--pdh-plum-border);
+  }
+  .spine-aisle:hover .spine-aisle-shot img {
+    transform: scale(1.04);
+  }
+  .spine-gift:hover .spine-gift-cta {
+    background: var(--pdh-plum);
+    color: #fff;
+  }
+  .spine-btn--solid:hover {
+    background: var(--pdh-btn-hover-bg);
+    color: var(--pdh-btn-hover-text);
+  }
+  .spine-btn--line:hover {
+    border-color: var(--pdh-plum);
+    background: var(--pdh-plum-tint);
+  }
+  .spine-service .spine-btn--solid:hover {
+    background: #fff;
+    color: var(--home-plum);
+  }
+  .spine-service .spine-btn--line:hover {
+    border-color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spine-aisle-shot img {
+    transition: none;
+  }
+  .spine-aisle:hover .spine-aisle-shot img {
+    transform: none;
+  }
 }
 
 

@@ -1,6 +1,5 @@
 import { draftMode } from "next/headers";
 import { Fragment, type ReactNode } from "react";
-import { BrandsFeaturedSection } from "@/components/home/BrandsFeaturedSection";
 import { BrandsMarquee } from "@/components/home/BrandsMarquee";
 import { BuilderBridge } from "@/components/home/BuilderBridge";
 import { CampaignSection } from "@/components/home/CampaignSection";
@@ -9,36 +8,41 @@ import { GuidanceCards } from "@/components/home/GuidanceCards";
 import { CategoryTiles } from "@/components/layout/CategoryTiles";
 import { CtaPair, type CtaTile } from "@/components/home/CtaPair";
 import { DermoCorner } from "@/components/home/DermoCorner";
-import { GiftSetsCarousel } from "@/components/home/GiftSetsCarousel";
 import { ImageCarousel } from "@/components/home/ImageCarousel";
 import { InstagramGrid } from "@/components/home/InstagramGrid";
 import { MarketingCarousel, type MarketingBannerData } from "@/components/home/MarketingCarousel";
 import { Newsletter } from "@/components/home/Newsletter";
-import { FeaturedWithPromo } from "@/components/home/FeaturedWithPromo";
-import { FallingLeaves } from "@/components/home/FallingLeaves";
+import { HomeSnowfall } from "@/components/home/HomeSnowfall";
 import { PromotionsGrid } from "@/components/home/PromotionsGrid";
 import { RailSection } from "@/components/home/RailSection";
 import { RayonsGrid, type Rayon } from "@/components/home/RayonsGrid";
-import { ServicesTeaser } from "@/components/home/ServicesTeaser";
+import { GiftPacks } from "@/components/home/spine/GiftPacks";
+import { NewArrivals } from "@/components/home/spine/NewArrivals";
+import { ProductShelf } from "@/components/home/spine/ProductShelf";
+import { SeasonFavorites } from "@/components/home/spine/SeasonFavorites";
+import { ServicesShowcase } from "@/components/home/spine/ServicesShowcase";
+import { SocialTrends } from "@/components/home/spine/SocialTrends";
 import { SummerEdit } from "@/components/home/SummerEdit";
 import { TrustBar } from "@/components/home/TrustBar";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import {
   BRANDS_FEATURED,
-  COFFRETS_COPY,
   CTA_BANNER_COPY,
   CTA_PAIR_1,
   CTA_PAIR_2,
   INSTAGRAM_SECTION,
   MARKETING_BANNERS,
+  PROMOTIONS_GRID,
   RAILS,
   SECTION_ORDER,
+  type RailDef,
   type SectionEntryKey,
   type SectionKey,
 } from "@/data/home";
 import { fetchLiveHomeContent, fetchPublishedHomeContent } from "@/lib/storefront/homeContent";
+import { fetchHomeSpine, newArrivalsShelf } from "@/lib/storefront/homeSpine";
 import { fetchInstagramPosts } from "@/lib/storefront/instagram";
-import { fetchDiscountedProducts, fetchFeaturedProducts, fetchMegaMenuFeatured, fetchRailProducts } from "@/lib/storefront/products";
+import { fetchDiscountedProducts, fetchMegaMenuFeatured, fetchRailProducts } from "@/lib/storefront/products";
 import { REAL_CATEGORY_BY_SLUG } from "@/lib/storefront/shopTaxonomy";
 import { fetchCategoryCounts } from "@/lib/storefront/catalogue";
 import { isCampaignLive } from "@/lib/storefront/marketingBanners";
@@ -230,6 +234,36 @@ function relegatePromotions(keys: SectionEntryKey[]): SectionEntryKey[] {
   return [...rest.slice(0, insertAt), ...early, ...rest.slice(insertAt)];
 }
 
+/**
+ * Builder blocks the fixed spine replaces on this page.
+ *
+ * The seven spine sections (best sellers, trends, favourites, gift sets,
+ * discounts, new arrivals, services) are code-owned and always in the same
+ * order. A builder block that says the same thing again — another best-seller
+ * or new-arrivals rail, the editorial coffret cards, the offers grid, the
+ * featured-brands carousel, the services teaser — would repeat it lower down,
+ * so it is not rendered here. Every other block keeps its builder order and
+ * visibility, after the spine; none of them is deleted from the CMS.
+ */
+const SUPERSEDED_BY_SPINE = new Set<SectionEntryKey>([
+  "rail:best",
+  "rail:nouveautes",
+  "coffrets",
+  "promotionsGrid",
+  "featuredPromo",
+  "brandsFeatured",
+  "services",
+]);
+
+function supersededBySpine(key: SectionEntryKey, rails: RailDef[]): boolean {
+  if (SUPERSEDED_BY_SPINE.has(key)) return true;
+  if (!key.startsWith("rail:")) return false;
+  const rail = rails.find((r) => r.key === key.slice("rail:".length));
+  if (!rail) return false;
+  // Shop-wide only: a brand's own newest products are a different shelf.
+  return rail.productSource === "bestSelling" || (rail.productSource === "latest" && !rail.brandFilterId);
+}
+
 export default async function HomePage() {
   // When the Storefront Builder's Preview is active (Next Draft Mode), pull
   // section order/visibility, rail config, CTA banners and Instagram config
@@ -262,8 +296,6 @@ export default async function HomePage() {
   const sectionOrder = live?.sections ?? SECTION_ORDER;
   const heroSlides = live?.heroSlides;
   const promotionsGridCopy = live?.promotionsGrid;
-  const coffrets = live?.coffrets;
-  const coffretsCopy = live?.coffretsCopy ?? COFFRETS_COPY;
   const campaignCopy = live?.campaignCopy;
   const campaignProducts = live?.campaignProducts;
   const dermoPicks = live?.dermoPicks;
@@ -274,24 +306,28 @@ export default async function HomePage() {
   const summerEditActs = live?.summerEditActs;
   const brandsMarquee = live?.brandsMarquee;
   const trustBadges = live?.trustBadges;
-  const servicesTeaser = live?.servicesTeaser;
-  const brandsFeaturedCopy = live?.brandsFeaturedCopy;
-  const featuredPromoCopy = live?.featuredPromo;
-  const servicesTeaserCopy = live?.servicesTeaserCopy;
   const newsletterCopy = live?.newsletterSection;
+
+  // Only the rails still rendered below the spine are resolved.
+  const tailRails = rails.filter((rail) => !supersededBySpine(`rail:${rail.key}` as SectionEntryKey, rails));
 
   // Rail copy/config is synced content (data/home.ts, or live draft above);
   // the actual products shown are resolved live against Payload/Postgres on
   // every request either way — a product with stock 0 never appears here.
-  const [railProducts, instagramPosts, promotionProducts, featuredProducts, categoryCounts] = await Promise.all([
-    Promise.all(rails.map((rail) => fetchRailProducts(rail))),
+  const [railProducts, instagramPosts, discounted, categoryCounts, spine] = await Promise.all([
+    Promise.all(tailRails.map((rail) => fetchRailProducts(rail))),
     fetchInstagramPosts(instagramSection.postCount),
     // Same live resolution as the rails: an offer edited in the admin is
     // correct on the next request, not at the next sync-cms.
     fetchDiscountedProducts(promotionsGridCopy?.limit || 8).catch(() => null),
-    fetchFeaturedProducts(featuredPromoCopy?.limit || 3).catch(() => []),
     fetchCategoryCounts().catch(() => new Map()),
+    fetchHomeSpine({ featuredBrands: brandsFeatured }),
   ]);
+  // The gift sets already show their saving in section 04; the offers grid
+  // keeps every other real markdown.
+  const giftPackIds = new Set(spine.giftPacks.map((p) => p.id));
+  const promotionProducts = discounted?.filter((p) => !giftPackIds.has(p.id)) ?? null;
+  const remisesCopy = { ...(promotionsGridCopy ?? PROMOTIONS_GRID), title: "Remises exceptionnelles" };
   const rayonImages = await Promise.all(
     RAYONS.map((r) => fetchMegaMenuFeatured(REAL_CATEGORY_BY_SLUG[r.slug]).catch(() => null)),
   );
@@ -299,7 +335,7 @@ export default async function HomePage() {
     const count = categoryCounts.size > 0 ? (categoryCounts.get(REAL_CATEGORY_BY_SLUG[r.slug]) ?? 0) : null;
     return { ...r, count, image: rayonImages[i]?.image ?? "" };
   }).filter((r) => r.count !== 0);
-  const railProductsByKey = new Map(rails.map((rail, i) => [rail.key, railProducts[i]]));
+  const railProductsByKey = new Map(tailRails.map((rail, i) => [rail.key, railProducts[i]]));
   const liveBanners = liveCampaigns(marketingBanners);
 
   /**
@@ -333,19 +369,15 @@ export default async function HomePage() {
   // this map; each product rail is its own independently orderable entry,
   // addressed as "rail:<railKey>" and resolved dynamically below instead of
   // being grouped under one shared "rails" slot.
-  const sectionsByKey: Record<SectionKey, ReactNode> = {
-    featuredPromo: <FeaturedWithPromo copy={featuredPromoCopy} products={featuredProducts} />,
+  // The blocks the spine supersedes (see SUPERSEDED_BY_SPINE) have no entry.
+  const sectionsByKey: Partial<Record<SectionKey, ReactNode>> = {
     hero: <HeroCarousel slides={heroSlides} />,
     marketingBanner: <MarketingCarousel banners={liveBanners} />,
     ctaPair1: <CtaPair tiles={offerTiles1} />,
-    promotionsGrid: <PromotionsGrid copy={promotionsGridCopy} products={promotionProducts ?? undefined} />,
-    services: <ServicesTeaser cards={servicesTeaser} copy={servicesTeaserCopy} />,
-    coffrets: <GiftSetsCarousel coffrets={coffrets} copy={coffretsCopy} />,
     campaign: <CampaignSection copy={campaignCopy} products={campaignProducts} />,
     dermoCorner: <DermoCorner picks={dermoPicks} copy={dermoCornerCopy} />,
     imageCarousel: <ImageCarousel products={imageCarouselProducts} copy={imageCarouselCopy} />,
     summerEdit: <SummerEdit copy={summerEditCopy} acts={summerEditActs} />,
-    brandsFeatured: <BrandsFeaturedSection brands={brandsFeatured} copy={brandsFeaturedCopy} />,
     brandsMarquee: <BrandsMarquee brands={brandsMarquee} />,
     ctaPair2: <CtaPair tiles={offerTiles2} title="Nos sélections" />,
     ctaBanner: <CtaBanner copy={ctaBannerCopy} />,
@@ -379,12 +411,14 @@ export default async function HomePage() {
       // Every hero slide switched off in the Storefront Builder hides the
       // banner. `undefined` (CMS unreachable) still falls back to the snapshot.
       .filter((s) => s.key !== "hero" || heroSlides === undefined || heroSlides.length > 0)
+      .filter((s) => !supersededBySpine(s.key, rails))
       .map((s) => s.key),
   );
 
   // Grouped from the order that actually renders, so reordering sections in
   // the Storefront Builder regroups the bands with no code change. The hero is
-  // left out: it is pinned to the top of the page below.
+  // left out: it is pinned to the top of the page below, and the spine sits
+  // between it and these.
   const movements = groupIntoMovements(visibleKeys.filter((key) => key !== "hero"));
 
   // The aisle index and the counter are fixed, code-owned blocks: not entries
@@ -400,7 +434,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <FallingLeaves />
+      <HomeSnowfall />
 
       {/* The banner carousel opens the page directly under the header,
           wherever the CMS order puts it; the round category tiles follow it
@@ -410,6 +444,31 @@ export default async function HomePage() {
       {hasHero ? editable("hero", sectionsByKey.hero) : null}
 
       <CategoryTiles categoryCounts={categoryCounts} strip={categoryStrip} />
+
+      {/* The spine: seven fixed sections, always in this order, each fed only
+          by live catalogue data and each removing itself when it has none. */}
+      <div className="home-movement home-movement--core home-spine">
+        <ProductShelf
+          id="home-best-title"
+          title={spine.bestSellers.ranked ? "Nos Best Sellers" : "Notre sélection"}
+          deck={
+            spine.bestSellers.ranked
+              ? "Les soins les plus commandés sur la boutique."
+              : "Une sélection parmi nos soins du moment."
+          }
+          action={{ href: "/catalogue", label: "Tout le catalogue" }}
+          products={spine.bestSellers.products}
+        />
+        <SocialTrends brands={spine.trends.brands} aisles={spine.trends.aisles} instagramUrl={instagramSection.ctaUrl} />
+        <SeasonFavorites tabs={spine.favorites} />
+        <GiftPacks packs={spine.giftPacks} />
+        <PromotionsGrid copy={remisesCopy} products={promotionProducts ?? undefined} />
+        <NewArrivals
+          products={newArrivalsShelf(spine.newArrivals.products, [...giftPackIds, ...(promotionProducts ?? []).map((p) => p.id)])}
+          brands={spine.newArrivals.brands}
+        />
+        <ServicesShowcase services={spine.services} />
+      </div>
 
       {movements.map((run, i) => {
         // classifyMovements has already demoted any stranded rail, so a run

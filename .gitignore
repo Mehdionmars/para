@@ -50,3 +50,5 @@ Thumbs.db
 
 # Written by the CI lint step, never by hand.
 eslint-report.json
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

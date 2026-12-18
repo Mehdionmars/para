@@ -387,11 +387,96 @@ export async function fetchMegaMenuFeatured(categoryName: string): Promise<LiveP
  * unlike the promotions block, which must stay empty rather than lie, a
  * "selection" with no explicit picks is still honestly a selection.
  */
-export async function fetchFeaturedProducts(limit: number): Promise<LiveProduct[]> {
+export async function fetchFeaturedProducts(limit: number, { fallback = true }: { fallback?: boolean } = {}): Promise<LiveProduct[]> {
   const and = [...BASE_ELIGIBILITY, { featured: { equals: true } }];
   const featured = await fetchProducts({ and }, limit, "-createdAt");
-  const docs = featured.length > 0 ? featured : await fetchFallback(limit);
+  const docs = featured.length > 0 || !fallback ? featured : await fetchFallback(limit);
   return docs.map(toLiveProduct).slice(0, limit);
+}
+
+/**
+ * The shop's real best sellers, in order of quantity ordered, or null when
+ * there are fewer than `minimum` of them still on sale.
+ *
+ * Null rather than a padded list: the caller titles the section from this,
+ * and "Nos Best Sellers" over products nobody has bought is exactly the claim
+ * the home page must not make. A short real ranking is not padded either.
+ */
+export async function fetchBestSellingProducts(limit: number, minimum = 4): Promise<LiveProduct[] | null> {
+  const ranking = await fetchBestSellingRanking(limit).catch(() => []);
+  if (ranking.length < minimum) return null;
+  const found = await fetchProducts({ and: [...BASE_ELIGIBILITY, { id: { in: ranking } }] }, ranking.length, "-createdAt");
+  const byId = new Map(found.map((d) => [d.id, d]));
+  const docs = ranking
+    .map((id) => byId.get(id))
+    .filter((d): d is PayloadProductDoc => Boolean(d))
+    .slice(0, limit);
+  return docs.length >= minimum ? docs.map(toLiveProduct) : null;
+}
+
+/**
+ * The in-stock products of one aisle (`subCategory`) or one broad category,
+ * the editor's featured picks first, then the newest. Products with a
+ * photograph lead, keeping that order among themselves. No fallback: a tab
+ * labelled "Taches" padded with shampoo would be a visible lie.
+ */
+export async function fetchAisleProducts(
+  filter: { subCategory: string } | { category: string },
+  limit: number,
+): Promise<LiveProduct[]> {
+  const clause = "subCategory" in filter ? { subCategory: { equals: filter.subCategory } } : { category: { equals: filter.category } };
+  const docs = await fetchProducts({ and: [...BASE_ELIGIBILITY, clause] }, limit * 3, "-featured,-createdAt");
+  return docs
+    .map(toLiveProduct)
+    .sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)))
+    .slice(0, limit);
+}
+
+/** A product sold as a set: "Pack Repair", "Coffret découverte". Whole words
+ * only, so "Package" or "Packshot" in a name is not a gift set. */
+const GIFT_PACK_NAME = /\b(pack|coffret)s?\b/i;
+
+/**
+ * Real gift sets from the catalogue: published, in stock, named as a pack or a
+ * coffret, at their live price. Never the CMS's editorial coffret cards, which
+ * describe sets that are not products and cannot be added to a cart.
+ */
+export async function fetchGiftPacks(limit: number): Promise<LiveProduct[]> {
+  const and = [...BASE_ELIGIBILITY, { or: [{ name: { like: "pack" } }, { name: { like: "coffret" } }] }];
+  const docs = await fetchProducts({ and }, Math.min(limit * 4, 100), "-createdAt");
+  return docs
+    .filter((d) => GIFT_PACK_NAME.test(d.name))
+    .map(toLiveProduct)
+    .sort((a, b) => Number(Boolean(b.image)) - Number(Boolean(a.image)))
+    .slice(0, limit);
+}
+
+/**
+ * How many products an aisle holds and one photograph to show it by.
+ *
+ * Cached and tagged like the mega menu's picture: this is page furniture, not
+ * a price, and the home page asks for several aisles on every view. Null when
+ * the CMS cannot answer.
+ */
+export async function fetchAisleCover(subCategory: string): Promise<{ count: number; image: string } | null> {
+  const params = new URLSearchParams();
+  params.set("where", JSON.stringify({ and: [...BASE_ELIGIBILITY, { subCategory: { equals: subCategory } }] }));
+  params.set("limit", "12");
+  params.set("depth", "1");
+  params.set("sort", "-featured,-createdAt");
+
+  let res: Response;
+  try {
+    res = await fetch(`${CMS_URL}/api/products?${params.toString()}`, { next: { revalidate: 3600, tags: ["products"] } });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data) return null;
+  const docs = (data.docs ?? []) as PayloadProductDoc[];
+  const image = docs.map(toLiveProduct).find((p) => p.image)?.image ?? "";
+  return { count: Number(data.totalDocs) || docs.length, image };
 }
 
 /** Resolves a specific, curator-picked set of products live (same eligibility
