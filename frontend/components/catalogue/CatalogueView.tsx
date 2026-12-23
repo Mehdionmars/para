@@ -46,6 +46,7 @@ export function CatalogueView({
   pageAside,
   breadcrumbExtra,
   editorial = false,
+  emptyNotice,
 }: {
   initialQuery: string;
   initialCategory?: string;
@@ -80,6 +81,14 @@ export function CatalogueView({
    * landing is already a filtered view.
    */
   editorial?: boolean;
+  /**
+   * What an empty landing page says for itself, e.g. /shop/nouveautes while no
+   * product carries the "Nouveauté" badge. Used only while the page's own
+   * filter is the sole thing narrowing the grid: once the visitor adds a brand
+   * or a price cap, "nothing new yet" would be the wrong explanation, and the
+   * generic message takes over.
+   */
+  emptyNotice?: string;
 }) {
   const idsKey = initialIds ? initialIds.join(",") : null;
   const gridRef = useRef<HTMLDivElement>(null);
@@ -427,7 +436,35 @@ export function CatalogueView({
           {loading && products.length === 0 ? (
             <ProductGridSkeleton count={12} />
           ) : !loading && products.length === 0 ? (
-            <p style={{ fontSize: 14, opacity: 0.6 }}>Aucun produit ne correspond à ces filtres.</p>
+            emptyNotice &&
+            initialQuick &&
+            quick === initialQuick &&
+            activeCategories.size === 0 &&
+            !brand &&
+            !tag &&
+            !inStockOnly &&
+            maxPrice >= 399 ? (
+              <div style={{ maxWidth: "62ch" }}>
+                <p style={{ fontSize: 15, lineHeight: 1.7, margin: "0 0 18px" }}>{emptyNotice}</p>
+                <Link
+                  href={routes.catalogue()}
+                  className="btn-plum"
+                  style={{
+                    display: "inline-block",
+                    padding: "12px 24px",
+                    borderRadius: 999,
+                    fontSize: 11.5,
+                    fontWeight: 600,
+                    letterSpacing: ".12em",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Voir tout le catalogue
+                </Link>
+              </div>
+            ) : (
+              <p style={{ fontSize: 14, opacity: 0.6 }}>Aucun produit ne correspond à ces filtres.</p>
+            )
           ) : (
             <div className="catalogue-grid" role="list" style={{ opacity: loading ? 0.5 : 1, transition: "opacity .2s" }}>
               {products.map((product, i) => (
