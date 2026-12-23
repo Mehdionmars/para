@@ -1,4 +1,5 @@
-import type { NotificationContext, OrderNotificationEvent } from './types'
+import { cents, money } from './money'
+import type { NotificationContext, OrderLine, OrderNotificationEvent } from './types'
 
 /**
  * Branded HTML bodies for customer emails.
@@ -10,21 +11,39 @@ import type { NotificationContext, OrderNotificationEvent } from './types'
  * survives everywhere, which is why this looks a decade out of date on
  * purpose.
  *
- * Every message also ships a plain-text alternative (built in templates.ts)
+ * It is fluid first (100% wide, capped at 600px), so a phone shows it
+ * correctly even where the <style> block below is dropped — Gmail does that
+ * for accounts added to its app over IMAP. The media query only tightens the
+ * margins and the type where it is honoured.
+ *
+ * Every message also ships a plain-text alternative (renderEmailText below)
  * — some clients show it, and spam filters weigh its absence.
  */
 
 const BRAND = {
-  border: '#E8E0D5',
+  border: '#E6D9C8',
+  brown: '#5A3B28',
   cream: '#F7EEE5',
-  ink: '#373020',
-  muted: '#757D86',
-  plum: '#5E4074',
-  sand: '#FAF7F2',
-  teal: '#008AA5',
+  ink: '#3A2E26',
+  muted: '#7A6A5E',
+  page: '#EFE6DA',
+  teal: '#0A8A9F',
+  // The turquoise of the logo is too light for white text (4:1). This one is
+  // the same hue, dark enough for the button label and small turquoise text.
+  tealDeep: '#00718A',
 } as const
 
-const money = (n: number) => `${new Intl.NumberFormat('fr-MA').format(Math.round(n))} MAD`
+const SHOP = {
+  address: '4A Allée des Amandiers, Aïn Sebaâ, Casablanca 20000',
+  instagram: 'https://instagram.com/paradhiver',
+  phone: '06 19 96 90 07',
+  phoneHref: 'tel:+212619969007',
+  site: 'https://paradhiver.ma',
+} as const
+
+/** Absolute and PNG: most mail clients do not render SVG, and none resolve a
+ * relative path. Twice the displayed size so it stays sharp on a phone. */
+const LOGO_URL = 'https://res.cloudinary.com/draqxinrp/image/upload/w_192,f_png/para-dhiver/logo-transparent.png'
 
 /** Escapes interpolated values. A customer name is user-supplied and ends up
  * inside markup — never trust it raw. */
@@ -41,107 +60,240 @@ function storefrontUrl(path = ''): string {
   return `${base}${path}`
 }
 
-type Block = { heading: string; intro: string; detail?: string; ctaLabel?: string; ctaPath?: string }
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+/** "Bonjour Amina," — or a bare "Bonjour," when no real name was given (the
+ * checkout stores the word "client" in that case, which reads badly). */
+function greeting(ctx: NotificationContext): string {
+  const name = ctx.customerName?.trim()
+  return name && name.toLowerCase() !== 'client' ? `Bonjour ${name},` : 'Bonjour,'
+}
+
+const plural = (n: number) => `${n} article${n > 1 ? 's' : ''}`
+
+/** The money lines under the items. Only what is known and what applies: a
+ * zero discount is not worth a line, a zero shipping is worth saying. */
+function breakdown(ctx: NotificationContext): { label: string; value: string; accent?: boolean }[] {
+  const rows: { label: string; value: string; accent?: boolean }[] = []
+  if (ctx.subtotal !== undefined) rows.push({ label: 'Sous-total', value: money(ctx.subtotal) })
+  if (ctx.discount) rows.push({ accent: true, label: 'Remise', value: `−${money(ctx.discount)}` })
+  if (ctx.shipping !== undefined) rows.push({ label: 'Livraison', value: ctx.shipping > 0 ? money(ctx.shipping) : 'Offerte' })
+  // A lone subtotal equal to the total says nothing the total does not.
+  return rows.length > 1 || (rows.length === 1 && rows[0].label !== 'Sous-total') ? rows : []
+}
+
+const totalLabel = (ctx: NotificationContext) => (ctx.event === 'ORDER_REFUNDED' ? 'Montant remboursé' : 'Total')
+
+function lineTotal(line: OrderLine): number {
+  return cents(line.price * line.quantity)
+}
+
+function itemsHtml(ctx: NotificationContext): string {
+  const lines = ctx.lines ?? []
+  if (lines.length === 0) return ''
+
+  const rows = lines
+    .map(
+      (line, i) => `
+              <tr>
+                <td valign="top" style="padding:14px 0;${i > 0 ? `border-top:1px solid ${BRAND.border};` : ''}font-size:15px;line-height:1.45;color:${BRAND.ink}">
+                  <span style="font-weight:600">${esc(line.name)}</span>${
+                    line.variant ? `<br><span style="font-size:13px;color:${BRAND.muted}">${esc(line.variant)}</span>` : ''
+                  }<br><span style="font-size:13px;color:${BRAND.muted}">${line.quantity} &times; ${esc(money(line.price))}</span>
+                </td>
+                <td align="right" valign="top" style="padding:14px 0 14px 14px;${i > 0 ? `border-top:1px solid ${BRAND.border};` : ''}font-size:15px;line-height:1.45;font-weight:600;color:${BRAND.ink};white-space:nowrap">
+                  ${esc(money(lineTotal(line)))}
+                </td>
+              </tr>`,
+    )
+    .join('')
+
+  const extra = breakdown(ctx)
+    .map(
+      (row) => `
+              <tr>
+                <td style="padding:4px 0;font-size:14px;line-height:1.5;color:${BRAND.muted}">${esc(row.label)}</td>
+                <td align="right" style="padding:4px 0 4px 14px;font-size:14px;line-height:1.5;color:${row.accent ? BRAND.tealDeep : BRAND.muted};white-space:nowrap">${esc(row.value)}</td>
+              </tr>`,
+    )
+    .join('')
+
+  return `
+          <tr>
+            <td class="px" style="padding:6px 28px 0">
+              <p style="margin:0 0 2px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${BRAND.tealDeep}">R&eacute;capitulatif</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:2px solid ${BRAND.brown}">${rows}
+              </table>${
+                extra
+                  ? `
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BRAND.border};margin-top:2px">${extra}
+              </table>`
+                  : ''
+              }
+            </td>
+          </tr>`
+}
 
 /**
- * Wraps a message in the Para d'Hiver shell.
+ * Renders the customer's order message in the Para d'Hiver shell.
  *
  * @param preheader - The grey line clients show next to the subject in the
  *   inbox list. Left unset it leaks the first words of the layout, so it is
  *   set deliberately and hidden in the body.
  */
-function layout({ block, preheader }: { block: Block; preheader: string }): string {
-  const cta = block.ctaLabel
+function layout({
+  content,
+  ctx,
+  preheader,
+}: {
+  content: OrderEmailContent
+  ctx: NotificationContext
+  preheader: string
+}): string {
+  const cta = content.cta
     ? `
-        <tr>
-          <td align="center" style="padding:8px 0 4px">
-            <a href="${storefrontUrl(block.ctaPath || '/suivi-commande')}"
-               style="display:inline-block;background:${BRAND.plum};color:#ffffff;text-decoration:none;
-                      font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
-                      padding:14px 28px;border-radius:999px">${esc(block.ctaLabel)}</a>
-          </td>
-        </tr>`
+          <tr>
+            <td class="px" align="center" style="padding:30px 28px 6px">
+              <table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:340px">
+                <tr>
+                  <td align="center" bgcolor="${BRAND.tealDeep}" style="background:${BRAND.tealDeep};border-radius:999px">
+                    <a href="${esc(storefrontUrl(content.cta.path))}"
+                       style="display:block;padding:17px 24px;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffffff;text-decoration:none;border-radius:999px">${esc(content.cta.label)}</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
     : ''
+
+  // Same height of whitespace after the preheader, so the inbox preview is
+  // the preheader and nothing of the body that follows.
+  const preheaderPad = '&#8199;&zwnj;'.repeat(60)
 
   return `<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(block.heading)}</title>
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${esc(content.heading)}</title>
+<style>
+  a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; }
+  @media only screen and (max-width: 480px) {
+    .px { padding-left: 20px !important; padding-right: 20px !important; }
+    .h1 { font-size: 22px !important; }
+    .num { font-size: 20px !important; }
+    .total { font-size: 26px !important; }
+  }
+</style>
 </head>
-<body style="margin:0;padding:0;background:${BRAND.sand};font-family:Helvetica,Arial,sans-serif;color:${BRAND.ink}">
+<body style="margin:0;padding:0;background:${BRAND.page};font-family:Helvetica,Arial,sans-serif;color:${BRAND.ink};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
   <!-- Preheader: shown in the inbox list, never in the message itself. -->
-  <div style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</div>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:${BRAND.page}">${esc(preheader)}${preheaderPad}</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${BRAND.sand};padding:28px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BRAND.page}" style="background:${BRAND.page}">
     <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-               style="max-width:560px;background:#ffffff;border:1px solid ${BRAND.border};border-radius:16px;overflow:hidden">
+      <td align="center" style="padding:24px 12px 32px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
 
           <tr>
-            <td align="center" style="background:${BRAND.cream};padding:26px 24px">
-              <div style="font-size:19px;letter-spacing:.22em;text-transform:uppercase;color:${BRAND.plum}">
-                Para d&rsquo;Hiver
-              </div>
-              <div style="margin-top:5px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:${BRAND.teal}">
-                Parapharmacie
-              </div>
+            <td style="background:#ffffff;border:1px solid ${BRAND.border};border-radius:18px;overflow:hidden">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+
+                <tr>
+                  <td height="5" style="height:5px;line-height:5px;font-size:0;background:${BRAND.teal}" bgcolor="${BRAND.teal}">&nbsp;</td>
+                </tr>
+
+                <tr>
+                  <td align="center" bgcolor="${BRAND.cream}" style="background:${BRAND.cream};padding:26px 24px 22px">
+                    <a href="${esc(storefrontUrl())}" style="text-decoration:none;color:${BRAND.brown}">
+                      <img src="${LOGO_URL}" width="92" height="92" alt="Para d&rsquo;Hiver"
+                           style="display:block;margin:0 auto;border:0;outline:none;width:92px;height:92px;border-radius:50%;font-size:20px;line-height:92px;color:${BRAND.brown}">
+                    </a>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px" style="padding:30px 28px 6px">
+                    <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:${BRAND.tealDeep}">Votre commande</p>
+                    <h1 class="h1" style="margin:0 0 16px;font-size:25px;font-weight:600;line-height:1.3;color:${BRAND.brown}">${esc(content.heading)}</h1>
+                    <p style="margin:0 0 8px;font-size:15px;line-height:1.7;color:${BRAND.ink}">${esc(greeting(ctx))}</p>
+                    <p style="margin:0 0 22px;font-size:15px;line-height:1.7;color:${BRAND.ink}">${esc(capitalise(content.message))}</p>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td class="px" style="padding:0 28px 24px">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BRAND.cream}"
+                           style="background:${BRAND.cream};border:1px solid ${BRAND.border};border-radius:14px">
+                      <tr>
+                        <td style="padding:16px 18px">
+                          <p style="margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${BRAND.muted}">Num&eacute;ro de commande</p>
+                          <p class="num" style="margin:0;font-size:22px;font-weight:700;letter-spacing:.04em;line-height:1.3;color:${BRAND.brown}">${esc(ctx.orderNumber)}</p>
+                          <p style="margin:4px 0 0;font-size:13px;line-height:1.5;color:${BRAND.muted}">${esc(plural(ctx.itemCount))}</p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+${itemsHtml(ctx)}
+
+                <tr>
+                  <td class="px" style="padding:16px 28px 0">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${BRAND.brown}"
+                           style="background:${BRAND.brown};border-radius:14px">
+                      <tr>
+                        <td valign="middle" style="padding:20px 20px;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:${BRAND.cream}">${esc(totalLabel(ctx))}</td>
+                        <td class="total" align="right" valign="middle" style="padding:18px 20px 18px 0;font-size:28px;font-weight:700;line-height:1.2;color:#ffffff;white-space:nowrap">${esc(money(ctx.total))}</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+${cta}
+
+                <tr>
+                  <td class="px" style="padding:30px 28px 0">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BRAND.border}">
+                      <tr>
+                        <td style="padding:20px 0 28px;font-size:13.5px;line-height:1.7;color:${BRAND.muted}">
+                          Une question&nbsp;? R&eacute;pondez simplement &agrave; cet email ou appelez-nous au
+                          <a href="${SHOP.phoneHref}" style="color:${BRAND.tealDeep};text-decoration:none;font-weight:600;white-space:nowrap">${SHOP.phone.replace(/ /g, '&nbsp;')}</a>.
+                          Nos pharmaciens sont joignables 7j/7.
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td align="center" bgcolor="${BRAND.cream}" style="background:${BRAND.cream};padding:20px 20px;font-size:12px;line-height:1.6;color:${BRAND.muted}">
+                    Livraison partout au Maroc &middot; Produits authentiques &middot; Paiement &agrave; la livraison ou par carte
+                  </td>
+                </tr>
+
+              </table>
             </td>
           </tr>
 
           <tr>
-            <td style="padding:30px 28px 8px">
-              <h1 style="margin:0 0 14px;font-size:21px;font-weight:400;line-height:1.3;color:${BRAND.ink}">
-                ${esc(block.heading)}
-              </h1>
-              <p style="margin:0 0 14px;font-size:14.5px;line-height:1.7;color:${BRAND.ink}">${esc(block.intro)}</p>
-              ${
-                block.detail
-                  ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"
-                            style="background:${BRAND.sand};border-radius:12px;margin:0 0 18px">
-                       <tr><td style="padding:14px 16px;font-size:13.5px;line-height:1.7;color:${BRAND.ink}">
-                         ${block.detail}
-                       </td></tr>
-                     </table>`
-                  : ''
-              }
-            </td>
-          </tr>
-          ${cta}
-
-          <tr>
-            <td style="padding:22px 28px 28px">
-              <p style="margin:0;font-size:12.5px;line-height:1.7;color:${BRAND.muted}">
-                Une question&nbsp;? Répondez simplement à cet email, nous vous r&eacute;pondrons.
-              </p>
+            <td align="center" style="padding:22px 16px 0;font-size:12px;line-height:1.7;color:${BRAND.muted}">
+              Para d&rsquo;Hiver &middot; ${esc(SHOP.address)}<br>
+              <a href="${SHOP.site}" style="color:${BRAND.muted};text-decoration:underline">paradhiver.ma</a>
+              &middot;
+              <a href="${SHOP.instagram}" style="color:${BRAND.muted};text-decoration:underline">@paradhiver</a><br>
+              Vous recevez cet email suite &agrave; votre commande sur notre site.
             </td>
           </tr>
 
-          <tr>
-            <td align="center" style="background:${BRAND.cream};padding:18px 24px">
-              <p style="margin:0;font-size:11.5px;line-height:1.6;color:${BRAND.muted}">
-                Para d&rsquo;Hiver &middot; Parapharmacie &middot; Maroc<br>
-                Vous recevez cet email car vous avez pass&eacute; une commande sur notre site.
-              </p>
-            </td>
-          </tr>
         </table>
       </td>
     </tr>
   </table>
 </body>
 </html>`
-}
-
-/** The order summary block, shared by the messages that should show it. */
-function orderDetail(ctx: NotificationContext): string {
-  const items = `${ctx.itemCount} article${ctx.itemCount > 1 ? 's' : ''}`
-  return `
-    <strong>Commande ${esc(ctx.orderNumber)}</strong><br>
-    ${esc(items)} &middot; Total ${esc(money(ctx.total))}
-  `.trim()
 }
 
 /**
@@ -151,17 +303,36 @@ function orderDetail(ctx: NotificationContext): string {
 export function renderEmailHtml(ctx: NotificationContext): string | null {
   const content = orderEmailContent(ctx)
   if (!content) return null
-  const name = ctx.customerName || 'Bonjour'
-  return layout({
-    block: {
-      ctaLabel: content.cta?.label,
-      ctaPath: content.cta?.path,
-      detail: orderDetail(ctx),
-      heading: content.heading,
-      intro: `${name}, ${content.message}`,
-    },
-    preheader: content.preheader,
-  })
+  return layout({ content, ctx, preheader: content.preheader })
+}
+
+/**
+ * The plain-text alternative of the same message: what a client shows when it
+ * will not draw HTML, and what spam filters compare the HTML against.
+ */
+export function renderEmailText(ctx: NotificationContext): string | null {
+  const content = orderEmailContent(ctx)
+  if (!content) return null
+
+  const lines = (ctx.lines ?? []).map(
+    (l) =>
+      `- ${l.name}${l.variant ? ` (${l.variant})` : ''} — ${l.quantity} × ${money(l.price)} = ${money(lineTotal(l))}`,
+  )
+
+  return [
+    greeting(ctx),
+    '',
+    `${capitalise(content.message)}`,
+    '',
+    `Commande : ${ctx.orderNumber} (${plural(ctx.itemCount)})`,
+    ...(lines.length ? ['', ...lines] : []),
+    ...breakdown(ctx).map((r) => `${r.label} : ${r.value}`),
+    `${totalLabel(ctx)} : ${money(ctx.total)}`,
+    ...(content.cta ? ['', `${content.cta.label} : ${storefrontUrl(content.cta.path)}`] : []),
+    '',
+    `Une question ? Répondez à cet email ou appelez-nous au ${SHOP.phone}.`,
+    `Para d'Hiver · ${SHOP.address}`,
+  ].join('\n')
 }
 
 type OrderEmailContent = {
@@ -253,8 +424,8 @@ export function resendTemplateVariables(ctx: NotificationContext): Record<string
       ? { label: 'Découvrir nos produits', path: '/catalogue' }
       : { label: 'Nous contacter', path: '/contact' }
   const cta = content.cta ?? closedCta
-  const message = content.message.charAt(0).toUpperCase() + content.message.slice(1)
-  const items = `${ctx.itemCount} article${ctx.itemCount > 1 ? 's' : ''}`
+  const message = capitalise(content.message)
+  const items = plural(ctx.itemCount)
 
   const vars: Record<string, string> = {
     CTA_LABEL: esc(cta.label),

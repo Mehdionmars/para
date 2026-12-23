@@ -1,3 +1,4 @@
+import { money } from './money'
 import type { NotificationContext, OrderNotificationEvent } from './types'
 
 /**
@@ -13,7 +14,6 @@ import type { NotificationContext, OrderNotificationEvent } from './types'
  * channel and by any provider that sends plain text.
  */
 
-const money = (n: number) => `${new Intl.NumberFormat('fr-MA').format(Math.round(n))} MAD`
 
 type Rendered = {
   /** Email template id + subject line. */
