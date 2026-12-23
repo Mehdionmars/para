@@ -1,6 +1,7 @@
 import type { Payload } from 'payload'
 import { runSql, sql } from '../db/exec'
 import { emailProvider } from './providers'
+import { pushToStaff } from './push'
 
 /**
  * Tells the shop a customer asked for an appointment: one entry in the
@@ -74,6 +75,12 @@ export async function notifyBookingRequested(payload: Payload, alert: BookingAle
 
       if (channel === 'internal') {
         await runSql({ payload }, sql`UPDATE notifications SET status = 'sent', sent_at = now(), updated_at = now() WHERE id = ${id}`)
+        pushToStaff(payload, {
+          body: message.split('\n')[0],
+          tag: `booking-${alert.bookingId}`,
+          title: 'Nouveau rendez-vous',
+          url: `${(process.env.ADMIN_URL || '').replace(/\/+$/, '')}/dashboard/bookings`,
+        })
         continue
       }
 

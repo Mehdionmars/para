@@ -144,6 +144,8 @@ const instagramConfigured = group('Instagram sync', [
   'INSTAGRAM_SYNC_SECRET',
 ])
 
+const pushConfigured = group('Web Push (VAPID)', ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'])
+
 const PGPOOL_MAX = positiveInt('PGPOOL_MAX', 5)
 
 if (errors.length > 0) {
@@ -163,4 +165,5 @@ export const env = {
   cloudinaryConfigured,
   emailConfigured,
   instagramConfigured,
+  pushConfigured,
 } as const

@@ -3,9 +3,10 @@
 import { Bell, Check, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { fetchBellData, markAllRead, markRead } from "@/app/dashboard/(app)/notifications/actions";
 import { Popover } from "@/components/dashboard/ui/Popover";
+import { PUSH_EVENT } from "@/components/notifications/PushPopup";
 import { NotificationIcon, RelativeTime } from "@/components/notifications/notification-icon";
 import { notificationHref, type NotificationRow } from "@/lib/dashboard/orders-types";
 
@@ -43,6 +44,25 @@ export function NotificationBell() {
       setState("error");
     }
   }
+
+  // A push arriving while the dashboard is open: the counter and the page the
+  // operator is looking at catch up on their own, instead of waiting for the
+  // bell to be opened or the page to be reloaded.
+  useEffect(() => {
+    const live = ["/dashboard/orders", "/dashboard/notifications", "/dashboard/inventory", "/dashboard/bookings"];
+    function onPush() {
+      loadedOnce.current = true;
+      void load();
+      if (pathname === "/dashboard" || pathname === "/dashboard/overview" || live.some((p) => pathname.startsWith(p))) {
+        router.refresh();
+      }
+    }
+    window.addEventListener(PUSH_EVENT, onPush);
+    return () => window.removeEventListener(PUSH_EVENT, onPush);
+    // `load` only sets state; it is recreated every render and must not
+    // re-subscribe the listener.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, router]);
 
   // First open only; reopening reuses what is already there until an action
   // changes it.

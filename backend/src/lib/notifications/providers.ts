@@ -1,3 +1,4 @@
+import { vapidConfigured, vapidMissing, sendWebPush } from './push'
 import { resendProvider } from './providers/resend'
 import { smtpProvider } from './providers/smtp'
 import type {
@@ -207,17 +208,13 @@ export function normalizeMoroccanPhone(input: string): string | null {
 /**
  * Web Push (VAPID) provider.
  *
- * Left unimplemented on purpose: a real send requires signing the request
- * with the VAPID keys and encrypting the payload per RFC 8291, which means
- * pulling in `web-push`. Adding that dependency before any subscription
- * exists would be dead weight, so this reports itself unconfigured and the
- * push channel is skipped.
- *
- * To enable: `npm i web-push`, set the env below, and replace the body of
- * `send` with a `webpush.sendNotification(subscription, JSON.stringify(...))`.
+ * Sends to one stored subscription. Fanning a message out to every device of
+ * a customer or of the staff, and pruning expired subscriptions, is
+ * `deliverPush` in ./push.ts; this object exists so the channel has the same
+ * provider shape as email and WhatsApp.
  *
  * Required env:
- *   VAPID_PUBLIC_KEY     also exposed to the browser as NEXT_PUBLIC_VAPID_PUBLIC_KEY
+ *   VAPID_PUBLIC_KEY     served to browsers by GET /api/push/public-key
  *   VAPID_PRIVATE_KEY    server-only, never exposed
  *   VAPID_SUBJECT        mailto: or https: contact, e.g. mailto:contact@paradhiver.ma
  */
@@ -225,19 +222,23 @@ export const pushProvider: PushNotificationProvider = {
   channel: 'push',
 
   disabledReason() {
-    const missing = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT'].filter((k) => !env(k))
-    return missing.length > 0
-      ? `Push non configuré (variables manquantes : ${missing.join(', ')}).`
-      : "Push non configuré (clés VAPID présentes mais la dépendance 'web-push' n'est pas installée)."
+    return `Push non configuré (variables manquantes : ${vapidMissing().join(', ')}).`
   },
 
   isConfigured() {
-    // Even with keys present, there is no signing implementation yet, so this
-    // stays false rather than letting a caller believe push is live.
-    return false
+    return vapidConfigured()
   },
 
-  async send(): Promise<DeliveryResult> {
-    return { ok: false, reason: this.disabledReason(), skipped: true }
+  async send(payload: PushPayload): Promise<DeliveryResult> {
+    if (!this.isConfigured()) return { ok: false, reason: this.disabledReason(), skipped: true }
+
+    const result = await sendWebPush(payload.subscription, {
+      body: payload.body,
+      title: payload.title,
+      url: payload.url,
+    })
+    if (result.state === 'sent') return { ok: true }
+    if (result.state === 'gone') return { error: 'Abonnement push expiré.', ok: false }
+    return { error: result.error, ok: false }
   },
 }

@@ -5,6 +5,7 @@ import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
 import { Topbar } from "@/components/dashboard/Topbar";
 import { VisitRecorder } from "@/components/dashboard/VisitRecorder";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { PushPopup } from "@/components/notifications/PushPopup";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Role } from "@/lib/dashboard/roles";
@@ -75,6 +76,7 @@ export function DashboardShell({
           <div className="mx-auto w-full max-w-[1600px]">{children}</div>
         </div>
       </SidebarInset>
+      <PushPopup />
     </SidebarProvider>
   );
 }

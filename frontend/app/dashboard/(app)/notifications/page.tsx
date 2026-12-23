@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DeliveryMonitor } from "@/components/dashboard/notifications/DeliveryMonitor";
 import { MarkAllReadButton } from "@/components/dashboard/notifications/MarkAllReadButton";
 import { NotificationsList } from "@/components/dashboard/notifications/NotificationsList";
+import { PushToggle } from "@/components/notifications/PushToggle";
 import { requireRole } from "@/lib/dashboard/guard";
 import { listDeliveries, listNotificationsPage, notificationStats } from "@/lib/dashboard/orders";
 import { isStaffUser } from "@/lib/dashboard/roles";
@@ -62,6 +63,10 @@ export default async function NotificationsPage({
         </div>
         {stats.unread > 0 && <MarkAllReadButton count={stats.unread} />}
       </header>
+
+      <section aria-label="Notifications push" className="-mt-2">
+        <PushToggle audience="staff" />
+      </section>
 
       {/* Compact stat row rather than a card per figure — seven cards would
           push the list itself below the fold. */}

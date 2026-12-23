@@ -3,6 +3,7 @@ import { getPayload, type Payload } from 'payload'
 
 import { serverError } from '../../../../lib/apiError'
 import { emailProvider, pushProvider, whatsappProvider } from '../../../../lib/notifications/providers'
+import { purgeStaleSubscriptions } from '../../../../lib/notifications/push'
 import { MAX_ATTEMPTS, retryNotificationDelivery } from '../../../../lib/notifications/retry'
 
 export const maxDuration = 60
@@ -54,7 +55,7 @@ const API_LOG_RETENTION_DAYS = 30
 
 type TickResult = {
   notifications: { attempted: number; failed: number; sent: number }
-  purged: { apiLogs: number; idempotencyKeys: number; rateLimits: number }
+  purged: { apiLogs: number; idempotencyKeys: number; pushSubscriptions: number; rateLimits: number }
 }
 
 /**
@@ -107,6 +108,12 @@ async function drainNotifications(payload: Payload): Promise<TickResult['notific
         WHERE channel::text = ANY($1::text[])
           AND status IN ('pending', 'failed')
           AND COALESCE(attempts, 0) < $2
+          -- Lease: a row attempted in the last two minutes is either being
+          -- delivered right now (service.ts and retry.ts stamp it before sending)
+          -- or has just failed. Skipping it is what stops the drain from sending
+          -- the same message in parallel with the call that is still in flight, and
+          -- spaces retries out instead of burning all attempts in three ticks.
+          AND (last_attempt_at IS NULL OR last_attempt_at < now() - interval '2 minutes')
           -- Only rows that can actually resolve a recipient, mirroring the
           -- fallback chain in notifications/retry.ts. A row with nowhere to
           -- go returns 'no-recipient' WITHOUT consuming an attempt, so it
@@ -197,13 +204,14 @@ async function purge(payload: Payload): Promise<TickResult['purged']> {
     return {
       apiLogs: logs.rowCount ?? 0,
       idempotencyKeys,
+      pushSubscriptions: await purgeStaleSubscriptions(payload),
       rateLimits: limits.rowCount ?? 0,
     }
   } catch (err) {
     // A failed purge is a housekeeping problem, not a reason to fail the
     // tick — the notification drain above has already done the useful work.
     payload.logger.error({ err }, 'Purge de rétention échouée')
-    return { apiLogs: 0, idempotencyKeys: 0, rateLimits: 0 }
+    return { apiLogs: 0, idempotencyKeys: 0, pushSubscriptions: 0, rateLimits: 0 }
   } finally {
     client.release()
   }
