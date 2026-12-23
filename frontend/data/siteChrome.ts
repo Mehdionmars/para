@@ -80,11 +80,11 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     "links": [
       {
         "label": "Notre pharmacie",
-        "href": "/services"
+        "href": "/a-propos"
       },
       {
         "label": "Nos pharmaciens",
-        "href": "/services"
+        "href": "/a-propos#nos-pharmaciens"
       },
       {
         "label": "Contact",
@@ -118,19 +118,19 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     "links": [
       {
         "label": "Conseils pharmaceutiques",
-        "href": "/services"
+        "href": "/conseils"
       },
       {
         "label": "Articles",
-        "href": "/services"
+        "href": "/blog"
       },
       {
         "label": "Routines",
-        "href": "/services"
+        "href": "/rituels"
       },
       {
         "label": "Préoccupations",
-        "href": "/services"
+        "href": "/preoccupations"
       }
     ]
   },
@@ -139,11 +139,11 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
     "links": [
       {
         "label": "Livraison",
-        "href": "/services"
+        "href": "/livraison"
       },
       {
         "label": "Scanner ordonnance",
-        "href": "/services"
+        "href": "/scanner-ordonnance"
       },
       {
         "label": "Contact",
@@ -151,7 +151,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
       },
       {
         "label": "FAQ",
-        "href": "/services"
+        "href": "/faq"
       }
     ]
   }
