@@ -1,9 +1,8 @@
 import type { Payload, PayloadRequest } from 'payload'
 
 import { runSql, sql } from '../db/exec'
-import type { OrderStatus } from '../orderStatus'
 import { emailProvider, pushProvider, whatsappProvider } from './providers'
-import { renderEmailHtml, resendTemplateVariables } from './emailTemplates'
+import { buildOrderContext, buildOrderEmail, type NotifiableOrder } from './orderEmail'
 import { deliverPush, trackingUrl } from './push'
 import { renderNotification, templateVariables } from './templates'
 import type {
@@ -42,16 +41,7 @@ import type {
 
 type NotifyArgs = {
   payload: Payload
-  order: {
-    id: number
-    orderNumber?: string | null
-    customerName?: string | null
-    customerEmail?: string | null
-    customerPhone?: string | null
-    total?: number | null
-    status?: string | null
-    items?: { quantity?: number | null }[] | null
-  }
+  order: NotifiableOrder
   event: OrderNotificationEvent
   /** Which channels to attempt. Defaults to every channel; the unconfigured
    * ones record themselves as pending and cost nothing. */
@@ -97,17 +87,7 @@ export async function notifyOrderEvent({
   req,
 }: NotifyArgs): Promise<NotifyOutcome[]> {
   const target = req ?? { payload }
-  const ctx: NotificationContext = {
-    customerEmail: String(order.customerEmail || '').toLowerCase(),
-    customerName: String(order.customerName || 'client'),
-    customerPhone: order.customerPhone ?? null,
-    event,
-    itemCount: (order.items ?? []).reduce((n, i) => n + (Number(i?.quantity) || 0), 0),
-    orderId: order.id,
-    orderNumber: String(order.orderNumber || `#${order.id}`),
-    status: (order.status || 'pending') as OrderStatus,
-    total: Number(order.total) || 0,
-  }
+  const ctx: NotificationContext = buildOrderContext(order, event)
 
   const rendered = renderNotification(ctx)
   const outcomes: NotifyOutcome[] = []
@@ -171,21 +151,7 @@ export async function notifyOrderEvent({
 
     let result: DeliveryResult
     if (channel === 'email') {
-      // RESEND_ORDER_TEMPLATE names the published Resend template (id or
-      // alias) order emails are drawn with. Unset, the built-in HTML is sent.
-      const templateId = process.env.RESEND_ORDER_TEMPLATE?.trim()
-      const variables = templateId ? resendTemplateVariables(ctx) : null
-      result = await emailProvider.send({
-        data: templateVariables(ctx),
-        // Null for an event with no customer-facing design; the provider then
-        // sends text only rather than an empty shell.
-        html: renderEmailHtml(ctx) ?? undefined,
-        ...(templateId && variables ? { resendTemplate: { id: templateId, variables } } : {}),
-        subject: rendered.subject,
-        template: rendered.emailTemplate,
-        text: rendered.text,
-        to: ctx.customerEmail,
-      })
+      result = await emailProvider.send(buildOrderEmail(ctx))
     } else if (channel === 'whatsapp') {
       result = await whatsappProvider.send({
         phone: String(ctx.customerPhone),

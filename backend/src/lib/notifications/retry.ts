@@ -1,13 +1,15 @@
 import type { Payload } from 'payload'
 
 import { runSql, sql } from '../db/exec'
+import { buildOrderContext, buildOrderEmail } from './orderEmail'
 import { emailProvider, whatsappProvider } from './providers'
 import { deliverPush, trackingUrl } from './push'
+import type { EmailPayload, OrderNotificationEvent } from './types'
 
 /**
  * Re-attempts delivery of an existing notification.
  *
- * This never composes a message and never creates a row. It takes a
+ * This never creates a row and never decides what to say. It takes a
  * notification that already exists — same id, same dedupeKey, same title and
  * body — and pushes it at the provider again. That is the whole point: a
  * retry must be indistinguishable from the first attempt as far as the
@@ -16,6 +18,10 @@ import { deliverPush, trackingUrl } from './push'
  * It also cannot touch anything outside the notification: no order is
  * created, no stock moves. The only writes are to this one row's delivery
  * fields.
+ *
+ * The one thing it redraws is the customer's order email, from the order
+ * itself: the checkout defers that message to this path, so it has to arrive
+ * looking like the one sent inline.
  */
 
 export const MAX_ATTEMPTS = 3
@@ -42,6 +48,23 @@ type Row = {
   recipient_ref: string | null
   recipient_type: string | null
   type: string
+}
+
+/**
+ * The designed email for a customer's order event, rebuilt from the order, or
+ * null when this row is not one (staff alerts keep their stored text) or the
+ * order can no longer be read — the stored text is then sent as before, which
+ * beats sending nothing.
+ */
+async function orderEmailFor(payload: Payload, row: Row, to: string): Promise<EmailPayload | null> {
+  if (row.recipient_type !== 'customer' || !row.order_id || !row.type.startsWith('ORDER_')) return null
+  try {
+    const order = await payload.findByID({ collection: 'orders', depth: 0, id: row.order_id, overrideAccess: true })
+    return buildOrderEmail(buildOrderContext(order, row.type as OrderNotificationEvent), to)
+  } catch (err) {
+    payload.logger.warn({ err }, `Email de commande ${row.order_id} : mise en forme impossible, envoi du texte`)
+    return null
+  }
 }
 
 export async function retryNotificationDelivery({
@@ -111,13 +134,15 @@ export async function retryNotificationDelivery({
     | { ok: false; skipped?: false; error: string }
 
   if (row.channel === 'email') {
-    result = await emailProvider.send({
-      data: { type: row.type },
-      subject,
-      template: row.type.toLowerCase().replace(/_/g, '-'),
-      text,
-      to: recipient,
-    })
+    result = await emailProvider.send(
+      (await orderEmailFor(payload, row, recipient)) ?? {
+        data: { type: row.type },
+        subject,
+        template: row.type.toLowerCase().replace(/_/g, '-'),
+        text,
+        to: recipient,
+      },
+    )
   } else if (row.channel === 'whatsapp') {
     result = await whatsappProvider.send({ phone: recipient, template: row.type.toLowerCase(), variables: {} })
   } else {
