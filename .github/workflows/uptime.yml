@@ -55,12 +55,14 @@ jobs:
         include:
           # The end-to-end probe: storefront -> backend -> Postgres, through
           # Cloudflare and the tunnel. A 200 here means a visitor can shop.
-          - name: preprod
-            url: https://preprod.paradhiver.ma/api/health
+          # It used to target preprod.paradhiver.ma, a hostname that no longer
+          # exists in DNS: every probe failed with HTTP 000 and the alerts said
+          # nothing about the shop.
+          - name: site-health
+            url: https://paradhiver.ma/api/health
             expect: '"status":"ok"'
-          # The public domain. Plain page check: it is not guaranteed to be
-          # served by this stack, and a health route may not exist wherever
-          # it currently points.
+          # The public domain, plain page check: the storefront page a visitor
+          # actually loads. site-health covers the API behind it.
           - name: paradhiver.ma
             url: https://paradhiver.ma/
             expect: ''
@@ -71,7 +73,7 @@ jobs:
           # machine that was off at midnight. One attempt: a stale backup does
           # not recover in forty seconds, and retrying only delays the issue.
           - name: db-backup
-            url: https://preprod.paradhiver.ma/api/health/backup
+            url: https://paradhiver.ma/api/health/backup
             expect: '"status":"ok"'
             attempts: 1
             title: 'Incident: database backups have stopped'
@@ -79,7 +81,7 @@ jobs:
           # (database and product images). Fails on its own when the local
           # backup is fine but nothing is leaving the server.
           - name: offsite-backup
-            url: https://preprod.paradhiver.ma/api/health/backup/offsite
+            url: https://paradhiver.ma/api/health/backup/offsite
             expect: '"status":"ok"'
             attempts: 1
             title: 'Incident: off-site backup copy has stopped'
