@@ -17,5 +17,5 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AProposPage() {
   const page = await fetchInstitutionalPage(SLUG);
-  return <InstitutionalDocument page={page} fallbackTitle={TITLE} />;
+  return <InstitutionalDocument page={page} fallbackTitle={TITLE} editorial />;
 }

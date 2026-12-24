@@ -30,3 +30,13 @@ export function toWhatsAppNumber(raw: string | null | undefined): string {
 
 export const WHATSAPP_PHONE =
   toWhatsAppNumber(process.env.NEXT_PUBLIC_WHATSAPP_PHONE) || toWhatsAppNumber(DEFAULT_WHATSAPP);
+
+/**
+ * A link to the shop's WhatsApp chat, optionally opened with a message already
+ * typed. Empty when there is no usable number, so a caller can hide the button
+ * rather than link nowhere.
+ */
+export function whatsappHref(message?: string, phone: string = WHATSAPP_PHONE): string {
+  if (!phone) return "";
+  return `https://wa.me/${phone}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
+}

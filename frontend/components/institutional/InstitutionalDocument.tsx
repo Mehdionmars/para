@@ -116,6 +116,7 @@ export function InstitutionalDocument({
   breadcrumb,
   lede,
   children,
+  editorial = false,
 }: {
   page: InstitutionalPage | null;
   /** Used for the H1 and the breadcrumb before the page exists in the CMS. */
@@ -125,11 +126,19 @@ export function InstitutionalDocument({
   lede?: string;
   /** Rendered above the CMS sections. /livraison puts its tariff table here. */
   children?: React.ReactNode;
+  /**
+   * A page about the shop ("À propos") rather than a legal document: no "1."
+   * in front of each heading, no jump list, no "dernière mise à jour". The
+   * numbers earn their place in a CGV, where someone is looking for article 3;
+   * on a page of three short sections they are noise. Each section keeps its
+   * #anchor, which is what a footer link like /a-propos#nos-pharmaciens uses.
+   */
+  editorial?: boolean;
 }) {
   const title = page?.title || fallbackTitle;
   const published = page?.status === "published";
   const sections = published ? (page?.sections ?? []) : [];
-  const updated = published ? formatUpdated(page?.updatedAt ?? null) : "";
+  const updated = published && !editorial ? formatUpdated(page?.updatedAt ?? null) : "";
 
   return (
     <PageShell>
@@ -145,7 +154,7 @@ export function InstitutionalDocument({
 
         {sections.length > 0 ? (
           <>
-            <TableOfContents sections={sections} />
+            {!editorial && <TableOfContents sections={sections} />}
             {sections.map((section, i) => (
               <section key={section.title} id={sectionAnchor(section.title)} style={{ margin: "0 0 34px" }}>
                 <h2
@@ -160,7 +169,8 @@ export function InstitutionalDocument({
                     scrollMarginTop: 96,
                   }}
                 >
-                  {i + 1}. {section.title}
+                  {editorial ? "" : `${i + 1}. `}
+                  {section.title}
                 </h2>
                 <RichText value={section.body} />
               </section>

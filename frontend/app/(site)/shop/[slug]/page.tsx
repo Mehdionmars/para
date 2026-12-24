@@ -77,6 +77,18 @@ const QUICK_FILTER_BY_SLUG: Record<string, string> = {
   soldes: "−25% sélection soin",
 };
 
+/**
+ * What a quick-filter page says while nothing matches it.
+ *
+ * "Nouveautés" lists the products an editor has flagged with the "Nouveauté"
+ * badge, and today none is: the page is empty on purpose, not by accident. It
+ * says so, rather than "aucun produit ne correspond à ces filtres" — filters
+ * the visitor never chose.
+ */
+const EMPTY_NOTICE_BY_SLUG: Record<string, string> = {
+  nouveautes: "Aucune nouveauté pour le moment. Revenez bientôt, ou parcourez toute la sélection.",
+};
+
 function findNavItem(slug: string) {
   return NAV_ITEMS.find((item) => item.href === `/shop/${slug}`);
 }
@@ -159,6 +171,7 @@ export default async function ShopCategoryPage({
       initialCategory={subCategory ? "" : REAL_CATEGORY_BY_SLUG[slug] || (QUICK_FILTER_BY_SLUG[slug] ? "" : label)}
       initialSubCategory={subCategory}
       initialQuick={QUICK_FILTER_BY_SLUG[slug] || ""}
+      emptyNotice={EMPTY_NOTICE_BY_SLUG[slug]}
       pageImage={banner}
       pageTitle={label}
     />
