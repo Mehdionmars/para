@@ -259,7 +259,7 @@ ${cta}
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BRAND.border}">
                       <tr>
                         <td style="padding:20px 0 28px;font-size:13.5px;line-height:1.7;color:${BRAND.muted}">
-                          Une question&nbsp;? R&eacute;pondez simplement &agrave; cet email ou appelez-nous au
+                          Une question&nbsp;? Appelez-nous au
                           <a href="${SHOP.phoneHref}" style="color:${BRAND.tealDeep};text-decoration:none;font-weight:600;white-space:nowrap">${SHOP.phone.replace(/ /g, '&nbsp;')}</a>.
                           Nos pharmaciens sont joignables 7j/7.
                         </td>
@@ -330,7 +330,7 @@ export function renderEmailText(ctx: NotificationContext): string | null {
     `${totalLabel(ctx)} : ${money(ctx.total)}`,
     ...(content.cta ? ['', `${content.cta.label} : ${storefrontUrl(content.cta.path)}`] : []),
     '',
-    `Une question ? Répondez à cet email ou appelez-nous au ${SHOP.phone}.`,
+    `Une question ? Appelez-nous au ${SHOP.phone}.`,
     `Para d'Hiver · ${SHOP.address}`,
   ].join('\n')
 }
@@ -356,7 +356,7 @@ export function orderEmailContent(ctx: NotificationContext): OrderEmailContent |
   const copy: Partial<Record<OrderNotificationEvent, OrderEmailContent>> = {
     ORDER_CANCELLED: {
       heading: 'Votre commande a été annulée',
-      message: `votre commande ${ctx.orderNumber} a été annulée et les articles ont été remis en stock. Si vous n'êtes pas à l'origine de cette annulation, répondez à cet email.`,
+      message: `votre commande ${ctx.orderNumber} a été annulée et les articles ont été remis en stock. Si vous n'êtes pas à l'origine de cette annulation, appelez-nous au ${SHOP.phone}.`,
       preheader: `Commande ${ctx.orderNumber} annulée`,
     },
     ORDER_CONFIRMED: {
