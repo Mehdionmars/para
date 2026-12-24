@@ -87,7 +87,10 @@ GRANT USAGE, CREATE ON SCHEMA public TO :"role_name";
 --    Ownership, not GRANTs: `ALTER TABLE` and `DROP TABLE` require ownership,
 --    and Payload's boot-time migrations do both. Enum types are included
 --    because Payload migrations run `ALTER TYPE ... ADD VALUE` whenever a
---    select field gains an option.
+--    select field gains an option. So are the functions our own migrations
+--    created in `public` (the search helper, the low-stock trigger):
+--    `CREATE OR REPLACE FUNCTION` requires ownership too. Functions that
+--    belong to an extension (pg_trgm, unaccent) stay with the extension.
 --
 --    Scoped to the `public` schema by explicit loops rather than
 --    `REASSIGN OWNED BY postgres`, which would also sweep up objects in other
@@ -120,6 +123,21 @@ BEGIN
        AND t.typtype = 'e'
   LOOP
     EXECUTE format('ALTER TYPE public.%I OWNER TO %I', obj.name, role_name);
+  END LOOP;
+
+  FOR obj IN
+    SELECT p.proname AS name, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p
+     WHERE p.pronamespace = 'public'::regnamespace
+       AND p.prokind IN ('f', 'p')
+       AND NOT EXISTS (
+         SELECT 1 FROM pg_depend d
+          WHERE d.classid = 'pg_proc'::regclass
+            AND d.objid = p.oid
+            AND d.deptype = 'e'
+       )
+  LOOP
+    EXECUTE format('ALTER ROUTINE public.%I(%s) OWNER TO %I', obj.name, obj.args, role_name);
   END LOOP;
 END
 $$;

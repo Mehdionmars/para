@@ -140,6 +140,10 @@ beforeAll(async () => {
     -- will not carry it across. Without this the script's sequence loop is
     -- unobservable and could be deleted with every test still green.
     CREATE SEQUENCE public.probe_standalone_seq;
+    -- A function a migration created (like the search helper or the low-stock
+    -- trigger): table ownership does not carry it, and replacing it later needs
+    -- ownership. Without this the script's function loop is unobservable.
+    CREATE FUNCTION public.probe_fn() RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT 1';
   `)
 
   await runPsqlScript(admin, '001-app-role.sql', { app_password: APP_PASSWORD, db_name: PROBE_DB, role_name: APP_ROLE })
@@ -376,6 +380,19 @@ describe.skipIf(!reachable)(
       // And the application can actually draw from it.
       const next = await app!.query(`SELECT nextval('public.probe_standalone_seq')::int AS v`)
       expect(next.rows[0].v).toBe(1)
+    })
+
+    it('transfers a function a migration created, so a later migration can replace it', async () => {
+      const owner = await admin!.query(
+        `SELECT pg_get_userbyid(proowner) AS owner FROM pg_proc
+          WHERE pronamespace = 'public'::regnamespace AND proname = 'probe_fn'`,
+      )
+      expect(owner.rows[0].owner).toBe(APP_ROLE)
+
+      // Without ownership this is "must be owner of function probe_fn".
+      await app!.query(`CREATE OR REPLACE FUNCTION public.probe_fn() RETURNS int LANGUAGE sql IMMUTABLE AS 'SELECT 2'`)
+      const replaced = await app!.query(`SELECT public.probe_fn() AS v`)
+      expect(replaced.rows[0].v).toBe(2)
     })
 
     it('leaves no table in the public schema owned by anyone else', async () => {
