@@ -1106,7 +1106,8 @@ export interface Notification {
     | 'BOOKING_RECEIVED'
     | 'BOOKING_CONFIRMED'
     | 'BOOKING_CANCELLED'
-    | 'BOOKING_RESCHEDULED';
+    | 'BOOKING_RESCHEDULED'
+    | 'BOOKING_REMINDER';
   channel: 'email' | 'whatsapp' | 'push' | 'internal';
   /**
    * « pending » signifie composée mais non délivrée — typiquement aucun provider configuré pour ce canal.

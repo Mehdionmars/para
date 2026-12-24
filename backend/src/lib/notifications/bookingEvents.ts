@@ -1,4 +1,4 @@
-import { isSlotInFuture } from '../bookings'
+import { addDays, casablancaNow, isSlotInFuture, slotMinutes } from '../bookings'
 import type { BookingCustomerEvent } from './types'
 
 /**
@@ -34,6 +34,10 @@ export type BookingDoc = {
  * the change started from (`previousDoc.updatedAt`) — two identical requests
  * racing on the same version share it and collapse into one message, while a
  * later change starts from a newer version and does not.
+ *
+ * A reminder is the one event no save produces — see bookingReminders.ts. Its
+ * occurrence is the slot it is about, so each appointment gets one, and an
+ * appointment that moves gets one for its new slot.
  */
 export type BookingChange = {
   event: BookingCustomerEvent
@@ -168,3 +172,51 @@ export const slotHasPassed = (snapshot: Pick<BookingSnapshot, 'date' | 'time'>, 
  * what makes a replayed save send nothing the second time. */
 export const bookingDedupeKey = (bookingId: number, change: Pick<BookingChange, 'event' | 'occurrence'>): string =>
   `booking:${bookingId}:${change.event}:${change.occurrence}:email`
+
+/*
+ * The reminder's window. The sweep that queues reminders is in
+ * bookingReminders.ts; what it asks of the clock is decided here, in pure
+ * functions, so every edge of it can be tested without a database.
+ *
+ * Times are the shop's wall clock (Casablanca), like every date in
+ * lib/bookings.ts.
+ */
+
+/** Hour of the evening before at which a reminder becomes due. */
+export const REMINDER_HOUR = 18
+
+/** Reminders stop this many minutes before the appointment: past that, one is
+ * noise — the customer is on the way, or has made other plans. */
+export const REMINDER_CUTOFF_MINUTES = 120
+
+/** A Casablanca date and a time of day as one number — minutes on the shop's
+ * wall clock — so "is it past 18:00 the evening before" is a plain comparison. */
+const wallMinutes = (date: string, minutes: number): number => Date.parse(`${date}T00:00:00Z`) / 60_000 + minutes
+
+const shopMinutes = (at: Date): number => {
+  const local = casablancaNow(at)
+  return wallMinutes(local.date, local.minutes)
+}
+
+/** When the reminder of an appointment on `date` becomes due. */
+export const reminderOpensAt = (date: string): number => wallMinutes(addDays(date, -1), REMINDER_HOUR * 60)
+
+/** When it stops being worth sending. */
+export const reminderClosesAt = (date: string, time: string): number =>
+  wallMinutes(date, slotMinutes(time) - REMINDER_CUTOFF_MINUTES)
+
+export function isReminderWindowOpen(slot: { date: string; time: string }, now: Date = new Date()): boolean {
+  const at = shopMinutes(now)
+  return at >= reminderOpensAt(slot.date) && at <= reminderClosesAt(slot.date, slot.time)
+}
+
+/** Whether the customer's last message about this appointment (a confirmation
+ * or a move) came after the reminder window opened — in which case it already
+ * serves as the reminder. */
+export function toldSinceWindowOpened(date: string, lastTold: Date | null): boolean {
+  return lastTold !== null && shopMinutes(lastTold) >= reminderOpensAt(date)
+}
+
+/** What makes one reminder distinct from another for the same booking: the
+ * slot. A booking that moves is reminded about its new slot. */
+export const reminderOccurrence = (slot: { date: string; time: string }): string => `${slot.date}T${slot.time}`

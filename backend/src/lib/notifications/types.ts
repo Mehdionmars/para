@@ -21,6 +21,7 @@ export const NOTIFICATION_EVENTS = [
   'BOOKING_CONFIRMED',
   'BOOKING_CANCELLED',
   'BOOKING_RESCHEDULED',
+  'BOOKING_REMINDER',
 ] as const
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
@@ -33,6 +34,7 @@ export const BOOKING_CUSTOMER_EVENTS = [
   'BOOKING_CONFIRMED',
   'BOOKING_CANCELLED',
   'BOOKING_RESCHEDULED',
+  'BOOKING_REMINDER',
 ] as const
 export type BookingCustomerEvent = (typeof BOOKING_CUSTOMER_EVENTS)[number]
 

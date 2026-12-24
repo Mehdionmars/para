@@ -39,11 +39,14 @@ type Outcome = { created: boolean; reason?: 'duplicate' | 'error' | 'no-email' |
 export async function notifyBookingCustomer({
   booking,
   change,
+  now = new Date(),
   payload,
   req,
 }: {
   booking: BookingDoc
   change: BookingChange
+  /** The clock the "has it started" check reads. Only tests move it. */
+  now?: Date
   payload: Payload
   /** Present when called from a collection hook: the row is then written on
    * that request's transaction, so it commits or rolls back with the change. */
@@ -57,7 +60,7 @@ export async function notifyBookingCustomer({
   const snapshot = bookingSnapshot(booking, change)
   // A message about an appointment that has already started is worth nothing:
   // the shop closing a request nobody answered, a late confirmation.
-  if (slotHasPassed(snapshot)) return { created: false, reason: 'passed' }
+  if (slotHasPassed(snapshot, now)) return { created: false, reason: 'passed' }
 
   const target = req ?? { payload }
 

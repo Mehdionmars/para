@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { renderEmailHtml, renderEmailText } from '@/lib/notifications/emailTemplates'
 import { buildOrderContext, buildOrderEmail } from '@/lib/notifications/orderEmail'
-import type { NotificationContext } from '@/lib/notifications/types'
+import type { NotificationContext, OrderNotificationEvent } from '@/lib/notifications/types'
 
 const ctx: NotificationContext = {
   customerEmail: 'amina@paradhiver.test',
@@ -153,6 +153,43 @@ describe('Email de commande — version texte', () => {
 
   it('n’a pas de lien de suivi pour une commande livrée', () => {
     expect(renderEmailText({ ...ctx, event: 'ORDER_DELIVERED' })).not.toContain('Suivre ma commande')
+  })
+})
+
+describe('Email de commande — moyens de contact', () => {
+  const events: OrderNotificationEvent[] = [
+    'ORDER_CREATED',
+    'ORDER_CONFIRMED',
+    'ORDER_PREPARING',
+    'ORDER_SHIPPED',
+    'ORDER_DELIVERED',
+    'ORDER_CANCELLED',
+    'ORDER_RETURNED',
+    'ORDER_REFUNDED',
+  ]
+
+  // L'expéditeur est contact@paradhiver.ma : rien ne garantit qu'une réponse y
+  // soit lue. Le téléphone est le seul moyen de contact que le site annonce.
+  it('n’invite jamais à répondre à l’email, et donne le téléphone', () => {
+    let checked = 0
+    for (const event of events) {
+      const withEvent = { ...ctx, event }
+      const out = renderEmailHtml(withEvent)
+      const text = renderEmailText(withEvent)
+      if (!out || !text) continue
+      checked += 1
+      expect(out, `${event} (HTML)`).not.toMatch(/pondez|pondant/i)
+      expect(text, `${event} (texte)`).not.toMatch(/pondez|pondant/i)
+      expect(out, `${event} (HTML)`).toContain('06&nbsp;19&nbsp;96&nbsp;90&nbsp;07')
+      expect(text, `${event} (texte)`).toContain('06 19 96 90 07')
+    }
+    expect(checked).toBeGreaterThanOrEqual(6)
+  })
+
+  it('l’annulation renvoie vers le téléphone si le client n’en est pas à l’origine', () => {
+    const cancelled = { ...ctx, event: 'ORDER_CANCELLED' as const }
+    expect(renderEmailText(cancelled)).toContain('à l\'origine de cette annulation, appelez-nous au 06 19 96 90 07')
+    expect(renderEmailHtml(cancelled)).toContain('de cette annulation, appelez-nous au 06 19 96 90 07')
   })
 })
 
