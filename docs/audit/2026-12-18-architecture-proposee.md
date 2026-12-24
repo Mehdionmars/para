@@ -1,5 +1,7 @@
 # Architecture commerciale : proposition à valider
 
+> **Mise à jour du 19/12/2026 :** ce document est conservé comme proposition d'origine. Le document de décision de référence, qui y intègre les orientations actées et les 7 livrables, est `2026-12-19-decision-architecture-catalogue.md`.
+
 Étape 1 du plan d'exécution. **Rien n'est appliqué** : aucune donnée CMS ni aucun code n'est modifié tant que ce document n'est pas validé.
 
 S'appuie sur `2026-12-18-audit-donnees-cms.md` et `2026-12-18-corrections-produits.csv`. Les effectifs cités sont ceux du catalogue publié (216 produits) **après** les 79 corrections proposées.
