@@ -84,9 +84,11 @@ authenticated as it.
 ## What the role keeps, and why
 
 It keeps `CREATE`/`ALTER`/`DROP` on the `public` schema, and it **owns** the
-tables. That is not an oversight: `payload.config.ts` sets `prodMigrations`, so
-the backend applies pending migrations itself on boot, and `ALTER TABLE` requires
-ownership. Moving migrations to a second, DDL-only role means removing
+tables, sequences, enum types and the functions our migrations created (not the
+ones an extension provides). That is not an oversight: `payload.config.ts` sets
+`prodMigrations`, so the backend applies pending migrations itself on boot, and
+`ALTER TABLE` or `CREATE OR REPLACE FUNCTION` requires ownership. Moving
+migrations to a second, DDL-only role means removing
 `prodMigrations` and adding a deploy step — a separate decision, and not needed
 for the privilege reduction above.
 

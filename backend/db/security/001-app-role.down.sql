@@ -65,6 +65,16 @@ BEGIN
   LOOP
     EXECUTE format('ALTER TYPE public.%I OWNER TO postgres', obj.name);
   END LOOP;
+
+  FOR obj IN
+    SELECT p.proname AS name, pg_get_function_identity_arguments(p.oid) AS args
+      FROM pg_proc p
+     WHERE p.pronamespace = 'public'::regnamespace
+       AND p.prokind IN ('f', 'p')
+       AND pg_get_userbyid(p.proowner) = role_name
+  LOOP
+    EXECUTE format('ALTER ROUTINE public.%I(%s) OWNER TO postgres', obj.name, obj.args);
+  END LOOP;
 END
 $$;
 
