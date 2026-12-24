@@ -7,6 +7,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import config from '@/payload.config'
+import { firstMediaId } from '../helpers/productFixture'
 
 vi.setConfig({ hookTimeout: 90_000, testTimeout: 60_000 })
 
@@ -72,15 +73,18 @@ describe('Opérations groupées sur les produits', () => {
     adminToken = await login(STAFF)
     stockToken = await login(STOCK_ONLY)
 
+    // C9: publishing requires a main image; these bulk status tests cover
+    // draft → archived → published, so pick published rows that have one.
     const found = await payload.find({
       collection: 'products',
       depth: 0,
       limit: 3,
       overrideAccess: true,
       sort: 'id',
-      where: { isPublished: { equals: true } },
+      where: { and: [{ isPublished: { equals: true } }, { image: { exists: true } }] },
     })
     productIds = found.docs.map((d) => (d as { id: number }).id)
+    if (productIds.length < 3) throw new Error('C9 fixture needs at least 3 published products with an image')
     baseline = await readProducts()
   })
 
@@ -238,6 +242,54 @@ describe('Opérations groupées sur les produits', () => {
         expect(p.isPublished).toBe(expected.isPublished)
         expect(p.discontinued).toBe(expected.discontinued)
       })
+    }
+  })
+
+  it('refuse de publier un brouillon sans image principale (C9)', async () => {
+    const brands = await payload.find({ collection: 'brands', depth: 0, limit: 1, overrideAccess: true })
+    const created = await payload.create({
+      collection: 'products',
+      data: {
+        brand: brands.docs[0]?.id,
+        category: 'Visage',
+        description: 'Produit de test C9 publication groupée.',
+        isPublished: false,
+        name: `TEST C9 bulk ${Date.now()}`,
+        price: 10,
+        sku: `TEST-C9-BULK-${Date.now()}`,
+        stock: 0,
+      },
+      overrideAccess: true,
+    })
+    try {
+      const refused = await bulk(adminToken, {
+        ids: [created.id],
+        operation: { type: 'status', value: 'published' },
+      })
+      expect(refused.status).toBe(400)
+      expect(refused.data.error).toContain('image principale')
+
+      const stillDraft = await payload.findByID({
+        collection: 'products',
+        depth: 0,
+        id: created.id,
+        overrideAccess: true,
+      })
+      expect((stillDraft as { isPublished?: boolean }).isPublished).toBe(false)
+
+      await payload.update({
+        collection: 'products',
+        id: created.id,
+        data: { image: await firstMediaId(payload) },
+        overrideAccess: true,
+      })
+      const accepted = await bulk(adminToken, {
+        ids: [created.id],
+        operation: { type: 'status', value: 'published' },
+      })
+      expect(accepted.status).toBe(200)
+    } finally {
+      await payload.delete({ collection: 'products', id: created.id, overrideAccess: true }).catch(() => {})
     }
   })
 

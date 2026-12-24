@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import config from '@/payload.config'
 import type { OrderStatus } from '@/lib/orderStatus'
+import { firstMediaId } from '../helpers/productFixture'
 
 /**
  * Stock restoration on cancellation.
@@ -107,6 +108,7 @@ async function setStatus(status: OrderStatus) {
 beforeAll(async () => {
   payload = await getPayload({ config })
   const brands = await payload.find({ collection: 'brands', limit: 1, overrideAccess: true })
+  const image = await firstMediaId(payload)
 
   const product = await payload.create({
     collection: 'products',
@@ -115,6 +117,7 @@ beforeAll(async () => {
       category: 'Visage',
       description: 'Produit de test annulation',
       hasVariants: true,
+      image,
       isPublished: true,
       name: `TEST Annulation ${Date.now()}`,
       price: 120,

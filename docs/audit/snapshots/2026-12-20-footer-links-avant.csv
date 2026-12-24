@@ -1,0 +1,16 @@
+col_order,colonne,lien_order,link_id,label,href,visible
+1,À propos,1,6aecf0afc26e4e00015fe23a,Notre pharmacie,/services,t
+1,À propos,2,6aecf0afc26e4e00015fe23b,Nos pharmaciens,/services,t
+1,À propos,3,6aecf0afc26e4e00015fe23c,Contact,/contact,t
+2,Boutique,1,6aecf0afc26e4e00015fe23e,Produits,/shop,t
+2,Boutique,2,6aecf0afc26e4e00015fe23f,Marques,/marques,t
+2,Boutique,3,6aecf0afc26e4e00015fe240,Promotions,/shop/soldes,t
+2,Boutique,4,6aecf0afc26e4e00015fe241,Nouveautés,/shop/nouveautes,t
+3,Conseils,1,6aecf0afc26e4e00015fe243,Conseils pharmaceutiques,/services,t
+3,Conseils,2,6aecf0afc26e4e00015fe244,Articles,/services,t
+3,Conseils,3,6aecf0afc26e4e00015fe245,Routines,/services,t
+3,Conseils,4,6aecf0afc26e4e00015fe246,Préoccupations,/services,t
+4,Services,1,6aecf0afc26e4e00015fe248,Livraison,/services,t
+4,Services,2,6aecf0afc26e4e00015fe249,Scanner ordonnance,/services,t
+4,Services,3,6aecf0afc26e4e00015fe24a,Contact,/contact,t
+4,Services,4,6aecf0afc26e4e00015fe24b,FAQ,/services,t

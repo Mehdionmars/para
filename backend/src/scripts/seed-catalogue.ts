@@ -7,9 +7,8 @@
  * Idempotent: matches existing products by `sku` and updates them in place
  * on a second run rather than creating duplicates. Brands are found-or-
  * created by name. Product images are downloaded from `imageUrl` once and
- * turned into a Media doc; a row without a reachable image is seeded
- * without one rather than skipped (matches how imported products already
- * behave elsewhere in this codebase — see lib/dashboardImport/upsert.ts).
+ * turned into a Media doc. Since C9, a row without a reachable image is
+ * seeded as an unpublished draft instead of going live without a photo.
  *
  * Usage:
  *   npm run seed:catalogue -- --dry-run   # report only, no writes
@@ -191,7 +190,10 @@ async function main() {
         description: p.description,
         discontinued: p.discontinued ?? false,
         featured: p.featured ?? false,
-        isPublished: true,
+        // C9: never publish a product without a main image. A row whose
+        // image could not be fetched still lands, as a draft, so a bad URL
+        // does not abort the seed and the product cannot go live incomplete.
+        isPublished: Boolean(imageId || existing.docs[0]?.image || existing.docs[0]?.isPublished),
         lowStockThreshold: p.lowStockThreshold ?? 5,
         name: p.name,
         oldPrice: p.oldPrice ?? undefined,
@@ -232,7 +234,11 @@ async function main() {
         totals.created++
       }
 
-      console.log(`${progressPrefix} ${result === 'created' ? '✓' : '↻'} ${p.name}${imageId ? '' : ' (sans image)'}`)
+      console.log(
+        `${progressPrefix} ${result === 'created' ? '✓' : '↻'} ${p.name}${
+          imageId || existing.docs[0]?.image ? '' : ' (sans image — brouillon)'
+        }`,
+      )
     } catch (err) {
       stats.errors++
       totals.errors++

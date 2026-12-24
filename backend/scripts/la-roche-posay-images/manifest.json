@@ -199,5 +199,20 @@
       "la-roche-posay-toleriane-mascara-volume-noir-7-6-ml-2.jpg",
       "la-roche-posay-toleriane-mascara-volume-noir-7-6-ml-3.jpg"
     ]
+  },
+  {
+    "slug": "la-roche-posay-respectissime-demaquillant-yeux-physiologique-125-ml",
+    "name": "Respectissime Démaquillant Yeux Physiologique",
+    "files": []
+  },
+  {
+    "slug": "la-roche-posay-anthelios-mineral-one-04-brune-spf50-30-ml",
+    "name": "Anthelios Minéral One 04 Brune SPF50+",
+    "files": []
+  },
+  {
+    "slug": "la-roche-posay-anthelios-pigment-correct-spf50-medium-50-ml",
+    "name": "Anthelios Pigment Correct SPF50+ Medium",
+    "files": []
   }
 ]

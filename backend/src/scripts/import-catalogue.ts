@@ -219,7 +219,9 @@ async function main() {
           category: row.category,
           createdAt: IMPORTED_CREATED_AT,
           description: row.description,
-          isPublished: true,
+          // C9: no product goes live without a main image. Rows whose image
+          // could not be uploaded (or --no-images) land as drafts to review.
+          isPublished: Boolean(media.image),
           lowStockThreshold: 5,
           name: row.name,
           oldPrice: oldPrice && oldPrice > price ? oldPrice : undefined,

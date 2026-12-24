@@ -6,6 +6,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import config from '@/payload.config'
+import { firstMediaId } from '../helpers/productFixture'
 
 /**
  * The oversell test.
@@ -139,11 +140,13 @@ beforeAll(async () => {
   // rather than creating one, so the test leaves less behind.
   const brands = await payload.find({ collection: 'brands', limit: 1, overrideAccess: true })
   const brandId = brands.docs[0]?.id
+  const image = await firstMediaId(payload)
 
   const base = {
     brand: brandId,
     category: 'Visage' as const,
     description: 'Produit de test concurrence',
+    image,
     isPublished: true,
     price: 100,
     stock: 1,
