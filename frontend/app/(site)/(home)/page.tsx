@@ -12,7 +12,6 @@ import { ImageCarousel } from "@/components/home/ImageCarousel";
 import { InstagramGrid } from "@/components/home/InstagramGrid";
 import { MarketingCarousel, type MarketingBannerData } from "@/components/home/MarketingCarousel";
 import { Newsletter } from "@/components/home/Newsletter";
-import { HomeSnowfall } from "@/components/home/HomeSnowfall";
 import { PromotionsGrid } from "@/components/home/PromotionsGrid";
 import { RailSection } from "@/components/home/RailSection";
 import { RayonsGrid, type Rayon } from "@/components/home/RayonsGrid";
@@ -434,8 +433,6 @@ export default async function HomePage() {
 
   return (
     <>
-      <HomeSnowfall />
-
       {/* The banner carousel opens the page directly under the header,
           wherever the CMS order puts it; the round category tiles follow it
           (and only show on a phone — see .cat-tiles in globals.css). */}
