@@ -342,6 +342,10 @@ export function ProductForm({
 
   async function onSubmit(values: FormOutput) {
     setSubmitError("");
+    if (values.isPublished && !imageId && !legacyPublishedWithoutImage) {
+      setSubmitError("Photo principale obligatoire : ajoutez une image avant de publier ce produit.");
+      return;
+    }
     try {
       const input: ProductInput = { ...values, gallery: gallery.map((g) => g.id),
         image: imageId,
@@ -354,7 +358,15 @@ export function ProductForm({
     }
   }
 
-  const saveDisabled = isSubmitting || uploading || !isValid;
+  const published = watch("isPublished");
+  const photoMissing = !imageId;
+  // Transitional C9 grace, mirroring the server rule: a product already
+  // published without an image before the backfill lot can still be edited
+  // (stock, price…) until it gets one. New products, and drafts switched to
+  // published, stay blocked.
+  const legacyPublishedWithoutImage = Boolean(product && product.isPublished && !initialMedia.imageId);
+  const publishBlocked = Boolean(published && photoMissing && !legacyPublishedWithoutImage);
+  const saveDisabled = isSubmitting || uploading || !isValid || publishBlocked;
   const mediaDirty =
     imageId !== initialMedia.imageId ||
     JSON.stringify(gallery) !== JSON.stringify(initialMedia.gallery) ||
@@ -383,13 +395,16 @@ export function ProductForm({
     { done: !!watch("category"), label: "Catégorie" },
     { done: watchedDescription.trim().length >= 10, label: "Description (10 caractères min.)" },
     { done: Number(watch("price")) > 0, label: "Prix" },
-    { done: !!imagePreview, label: "Photo principale (conseillé)", optional: true },
+    {
+      done: !photoMissing,
+      label: legacyPublishedWithoutImage ? "Photo principale (backfill C9 en attente)" : "Photo principale",
+      optional: !published || legacyPublishedWithoutImage,
+    },
   ];
   const missing = checklist.filter((c) => !c.done && !c.optional).length;
   const price = Number(watch("price")) || 0;
   const oldPrice = Number(watch("oldPrice")) || 0;
   const discount = oldPrice > price && price > 0 ? Math.round((1 - price / oldPrice) * 100) : 0;
-  const published = watch("isPublished");
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
@@ -487,7 +502,12 @@ export function ProductForm({
             </Field>
           </Section>
 
-          <Section step={2} icon={ImagePlus} title="Photos" description="La première est l'image principale ; les suivantes forment la galerie de la fiche.">
+          <Section
+            step={2}
+            icon={ImagePlus}
+            title="Photos"
+            description="La première est l'image principale, obligatoire pour publier ; les suivantes forment la galerie de la fiche."
+          >
             <div className="flex flex-col gap-4 sm:flex-row">
               <div className="relative aspect-square w-full flex-none overflow-hidden rounded-xl border border-border bg-muted sm:w-36">
                 {imagePreview ? (
@@ -517,6 +537,11 @@ export function ProductForm({
                   <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageChange} disabled={uploading} />
                 </label>
                 {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
+                {publishBlocked && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    Photo principale obligatoire : ajoutez une photo avant de publier ce produit.
+                  </p>
+                )}
 
                 {gallery.length > 0 && (
                   <ul className="grid grid-cols-4 gap-2 sm:grid-cols-5">

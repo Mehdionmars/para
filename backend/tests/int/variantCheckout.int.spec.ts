@@ -7,6 +7,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import config from '@/payload.config'
+import { firstMediaId } from '../helpers/productFixture'
 
 /**
  * Buying a specific variant, end to end.
@@ -90,6 +91,7 @@ beforeAll(async () => {
   payload = await getPayload({ config })
 
   const brand = await payload.find({ collection: 'brands', limit: 1, overrideAccess: true })
+  const image = await firstMediaId(payload)
   const created = await payload.create({
     collection: 'products',
     data: {
@@ -97,6 +99,7 @@ beforeAll(async () => {
       category: 'Visage',
       description: 'Produit de test pour les variantes.',
       hasVariants: true,
+      image,
       isPublished: true,
       lowStockThreshold: 2,
       name: 'Produit test variantes',
@@ -249,6 +252,7 @@ describe('checkout with variants', () => {
       data: {
         category: 'Visage',
         description: 'Produit de test sans variante.',
+        image: await firstMediaId(payload),
         isPublished: true,
         name: 'Produit test sans variante',
         price: 120,

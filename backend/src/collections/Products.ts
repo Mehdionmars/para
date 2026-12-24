@@ -3,6 +3,7 @@ import type { CollectionConfig, FieldAccess, PayloadRequest, Where } from 'paylo
 
 import { adminOrManager, canEditContent, hasRole, isStaff, staffOnlyInAdmin } from '../access/roles'
 import { notifyStockChange } from '../lib/notifications/stock'
+import { productImageValidationError } from '../lib/productImage'
 import { BADGE_TYPES } from './productBadges'
 import { slugField } from '../lib/slugField'
 
@@ -165,7 +166,10 @@ export const Products: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [
-      async ({ data, req, originalDoc }) => {
+      async ({ data, operation, req, originalDoc }) => {
+        const imageError = productImageValidationError({ data, operation, originalDoc })
+        if (imageError) throw new APIError(imageError, 400)
+
         const variants = (data?.variants ?? originalDoc?.variants ?? []) as VariantRow[]
         if (variants.length > 0) {
           await assertVariantIdentifiersUnique({ req, currentId: originalDoc?.id, variants })
@@ -395,7 +399,14 @@ export const Products: CollectionConfig = {
       name: 'image',
       type: 'upload',
       access: contentFieldAccess,
-      admin: { description: 'Imported products may not have one yet — add it here once available.' },
+      // Not `required: true` at field level for the same reason as
+      // Services.image: it would block deleting the Media document. The
+      // C9 rule "photo obligatoire pour publier" is enforced in the
+      // beforeValidate hook above, including for REST/local API writes.
+      admin: {
+        description:
+          "Image principale, obligatoire pour publier le produit (C9). La galerie reste optionnelle. Un produit déjà publié sans photo avant le lot de backfill doit être complété avant toute nouvelle publication.",
+      },
       relationTo: 'media',
     },
     {

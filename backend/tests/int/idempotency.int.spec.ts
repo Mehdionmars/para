@@ -3,6 +3,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import config from '@/payload.config'
+import { firstMediaId } from '../helpers/productFixture'
 
 /**
  * Duplicate checkout requests.
@@ -123,12 +124,14 @@ async function ordersForThisRun() {
 beforeAll(async () => {
   payload = await getPayload({ config })
   const brands = await payload.find({ collection: 'brands', limit: 1, overrideAccess: true })
+  const image = await firstMediaId(payload)
   const product = await payload.create({
     collection: 'products',
     data: {
       brand: brands.docs[0]?.id,
       category: 'Visage',
       description: 'Produit de test idempotence',
+      image,
       isPublished: true,
       name: `TEST Idempotence ${Date.now()}`,
       price: 100,

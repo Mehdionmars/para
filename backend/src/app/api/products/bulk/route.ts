@@ -6,6 +6,7 @@ import { userHasRole } from '../../../../access/roles'
 import { serverError } from '../../../../lib/apiError'
 import { CATEGORY_OPTIONS } from '../../../../collections/Products'
 import { notifyStockChange, type StockChange } from '../../../../lib/notifications/stock'
+import { hasProductImage } from '../../../../lib/productImage'
 import { withApiLog } from '../../../../lib/withApiLog'
 
 export const maxDuration = 60
@@ -100,7 +101,7 @@ async function handlePOST(request: Request) {
     // deadlocking against each other.
     const sorted = [...ids].sort((a, b) => a - b)
     const locked = await client.query(
-      `SELECT id, name, price, old_price, stock, category, brand_id, is_published, discontinued, featured,
+      `SELECT id, name, price, old_price, stock, category, brand_id, image_id, is_published, discontinued, featured,
               low_stock_threshold, updated_at
          FROM products WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
       [sorted],
@@ -125,6 +126,32 @@ async function handlePOST(request: Request) {
                 : `${stale.length} produits ont été modifiés entre-temps. Rafraîchissez avant de réappliquer.`,
           },
           { status: 409 },
+        )
+      }
+    }
+
+    // Publishing is a direct SQL write here (it bypasses Payload's
+    // beforeValidate hook), so C9 has to be checked explicitly. Rows already
+    // published without an image are tolerated only when the operation is a
+    // no-op for them; publishing a draft or archived row always needs one.
+    if (operation.type === 'status' && operation.value === 'published') {
+      const missing = (locked.rows as ProductRow[]).filter(
+        (row) => statusOf(row) !== 'published' && !hasProductImage(row.image_id),
+      )
+      if (missing.length > 0) {
+        await client.query('ROLLBACK')
+        return Response.json(
+          {
+            error:
+              missing.length === 1
+                ? `Publication impossible : « ${missing[0].name} » n'a pas d'image principale. Ajoutez une photo avant de publier.`
+                : `Publication impossible : ${missing.length} produits sans image principale (${missing
+                    .slice(0, 5)
+                    .map((r) => `« ${r.name} »`)
+                    .join(', ')}${missing.length > 5 ? '…' : ''}). Ajoutez une photo avant de publier.`,
+            missing: missing.map((r) => ({ id: r.id, name: r.name })),
+          },
+          { status: 400 },
         )
       }
     }
@@ -209,10 +236,15 @@ type ProductRow = {
   stock: number
   category: string | null
   brand_id: number | null
+  image_id: number | null
   is_published: boolean
   discontinued: boolean
   featured: boolean
   low_stock_threshold: string | number | null
+}
+
+function statusOf(row: ProductRow): 'published' | 'draft' | 'archived' {
+  return row.discontinued ? 'archived' : row.is_published ? 'published' : 'draft'
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -289,7 +321,7 @@ async function applyOperation({
     case 'status': {
       const isPublished = operation.value === 'published'
       const discontinued = operation.value === 'archived'
-      const before = row.discontinued ? 'archived' : row.is_published ? 'published' : 'draft'
+      const before = statusOf(row)
       if (before === operation.value) return null
 
       await client.query(
