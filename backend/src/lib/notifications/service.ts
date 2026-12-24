@@ -4,6 +4,7 @@ import { runSql, sql } from '../db/exec'
 import type { OrderStatus } from '../orderStatus'
 import { emailProvider, pushProvider, whatsappProvider } from './providers'
 import { renderEmailHtml, resendTemplateVariables } from './emailTemplates'
+import { deliverPush, trackingUrl } from './push'
 import { renderNotification, templateVariables } from './templates'
 import type {
   DeliveryResult,
@@ -129,9 +130,18 @@ export async function notifyOrderEvent({
     if (channel === 'email' && !ctx.customerEmail) continue
     if (channel === 'whatsapp' && !ctx.customerPhone) continue
 
+    // A push raised from a collection hook is always left to the drain: the
+    // hook runs inside the save's transaction, so delivering here could
+    // message a customer about a change that is then rolled back — and a retry
+    // of that save would message them again. Committed first, delivered after.
+    const deferHere = defer || (channel === 'push' && Boolean(req))
+
     const claim = await claimNotification({
       channel,
       ctx,
+      // Marks the row as being delivered right now, so the drain does not pick
+      // it up and send the same message a second time in parallel.
+      inFlight: !deferHere && channel !== 'internal',
       message: rendered.text,
       payload,
       recipient: recipientFor(channel),
@@ -154,7 +164,7 @@ export async function notifyOrderEvent({
 
     // Deferred: the row is committed and owed, and the drain will carry it.
     // Left at `pending` with no error, which is the state the drain selects.
-    if (defer) {
+    if (deferHere) {
       outcomes.push({ channel, detail: 'differe', status: 'pending' })
       continue
     }
@@ -183,11 +193,11 @@ export async function notifyOrderEvent({
         variables: templateVariables(ctx),
       })
     } else {
-      result = await pushProvider.send({
-        body: rendered.text,
-        subscription: { auth: '', endpoint: '', p256dh: '' },
-        title: rendered.title,
-      })
+      result = await deliverPush(
+        payload,
+        { audience: 'customer', email: ctx.customerEmail },
+        { body: rendered.text, tag: `order-${ctx.orderId}`, title: rendered.title, url: trackingUrl() },
+      )
     }
 
     if (result.ok) {
@@ -221,6 +231,7 @@ type SqlTarget = Parameters<typeof runSql>[0]
 async function claimNotification({
   channel,
   ctx,
+  inFlight,
   message,
   payload,
   recipient,
@@ -229,6 +240,7 @@ async function claimNotification({
 }: {
   channel: NotificationChannel
   ctx: NotificationContext
+  inFlight: boolean
   message: string
   payload: Payload
   recipient: Recipient
@@ -242,12 +254,12 @@ async function claimNotification({
       target,
       sql`INSERT INTO notifications
             (order_id, customer_email, recipient_type, recipient_ref, type, channel, status,
-             title, message, metadata, updated_at, created_at)
+             title, message, metadata, last_attempt_at, updated_at, created_at)
           VALUES (${ctx.orderId}, ${ctx.customerEmail},
                   ${recipient.type}::"enum_notifications_recipient_type", ${recipient.ref},
                   ${ctx.event}::"enum_notifications_type",
                   ${channel}::"enum_notifications_channel", 'pending', ${title}, ${message},
-                  ${metadata}::jsonb, now(), now())
+                  ${metadata}::jsonb, CASE WHEN ${inFlight}::boolean THEN now() ELSE NULL END, now(), now())
           ON CONFLICT (order_id, type, channel) DO NOTHING
           RETURNING id`,
     )
@@ -259,7 +271,8 @@ async function claimNotification({
     const retry = await runSql(
       target,
       sql`UPDATE notifications
-             SET status = 'pending', error = NULL, updated_at = now()
+             SET status = 'pending', error = NULL, updated_at = now(),
+                 last_attempt_at = CASE WHEN ${inFlight}::boolean THEN now() ELSE last_attempt_at END
            WHERE order_id = ${ctx.orderId}
              AND type = ${ctx.event}::"enum_notifications_type"
              AND channel = ${channel}::"enum_notifications_channel"

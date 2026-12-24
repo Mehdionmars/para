@@ -11,6 +11,7 @@ export const maxDuration = 20
  * only to staff — it never reaches a customer. */
 const REASONS: Record<string, { message: string; status: number }> = {
   'already-sent': { message: 'Cette notification a déjà été délivrée.', status: 409 },
+  'in-progress': { message: 'Un envoi est déjà en cours pour cette notification.', status: 409 },
   'internal-channel': { message: 'Une notification interne n’a pas de livraison à relancer.', status: 400 },
   'max-attempts': { message: `Limite de ${MAX_ATTEMPTS} tentatives atteinte.`, status: 429 },
   'no-recipient': { message: 'Aucun destinataire enregistré pour cette notification.', status: 400 },

@@ -2,6 +2,8 @@
 
 import { Loader2, PackageSearch } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PUSH_EVENT } from "@/components/notifications/PushPopup";
+import { PushToggle } from "@/components/notifications/PushToggle";
 import { OrderTimeline } from "@/components/orders/OrderTimeline";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/dashboard/orders-types";
 import { clearTracking, readTracking, saveTracking } from "@/lib/orders/trackingMemory";
@@ -25,6 +27,9 @@ export function OrderTracker() {
   const [orderNumber, setOrderNumber] = useState("");
   const [email, setEmail] = useState("");
   const [order, setOrder] = useState<TrackedOrder | null>(null);
+  /** Les identifiants acceptés par le serveur : c'est avec eux, et non avec les
+   * champs que le client peut encore modifier, que les notifications s'activent. */
+  const [verified, setVerified] = useState<{ email: string; orderNumber: string } | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   /** Vrai dès qu'une consultation retenue a été réinjectée dans les champs. */
@@ -42,6 +47,25 @@ export function OrderTracker() {
     setRemembered(true);
   }, []);
 
+  // Une notification push arrive pendant que la page est ouverte : le statut
+  // affiché se met à jour tout seul, avec les identifiants déjà acceptés.
+  useEffect(() => {
+    if (!verified) return;
+    async function refresh() {
+      try {
+        const res = await fetch("/api/orders/track", {
+          body: JSON.stringify(verified),
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
+        if (res.ok) setOrder(await res.json());
+      } catch {
+        // Le pop-up a déjà prévenu le client ; la mise à jour se fera au prochain essai.
+      }
+    }
+    window.addEventListener(PUSH_EVENT, refresh);
+    return () => window.removeEventListener(PUSH_EVENT, refresh);
+  }, [verified]);
   function forget() {
     clearTracking();
     setOrderNumber("");
@@ -55,6 +79,7 @@ export function OrderTracker() {
     setLoading(true);
     setError("");
     setOrder(null);
+    setVerified(null);
     try {
       const res = await fetch("/api/orders/track", {
         body: JSON.stringify({ email, orderNumber }),
@@ -67,6 +92,7 @@ export function OrderTracker() {
         return;
       }
       setOrder(data);
+      setVerified({ email: email.trim(), orderNumber: data.orderNumber || orderNumber.trim() });
       // Uniquement ici : seule une consultation acceptée par le serveur est
       // retenue. Un numéro ou un email refusé sort par la branche ci-dessus et
       // laisse intacte la mémoire précédente — sinon une faute de frappe
@@ -243,6 +269,12 @@ export function OrderTracker() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {order && verified && (
+        <div style={{ textAlign: "center" }}>
+          <PushToggle audience="customer" email={verified.email} orderNumber={verified.orderNumber} />
         </div>
       )}
 

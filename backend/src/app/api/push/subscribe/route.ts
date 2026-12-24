@@ -1,27 +1,22 @@
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 
+import { parseSubscription, upsertSubscription, type SubscribeBody } from '../../../../lib/notifications/pushSubscriptions'
 import { withApiLog } from '../../../../lib/withApiLog'
 
 export const maxDuration = 15
 
-type SubscribeBody = {
-  endpoint?: string
-  keys?: { p256dh?: string; auth?: string }
-  email?: string
-}
-
 /**
- * Registers a browser for Web Push.
+ * Registers a customer's browser for Web Push.
  *
  * Public, like the checkout: a subscribing browser has no session. The
  * endpoint URL is the natural identity of a subscription, so re-subscribing
- * refreshes the existing row instead of accumulating duplicates — browsers
- * re-issue the same endpoint on every page load once permission is granted.
+ * refreshes the existing row instead of accumulating duplicates. Always stored
+ * as a `customer` device; staff devices go through /api/push/subscribe-staff,
+ * which requires a session.
  *
- * Nothing is sent yet: pushProvider reports itself unconfigured until VAPID
- * keys and a signing implementation exist. Collecting subscriptions now means
- * there is an audience the day it is turned on.
+ * Messages reach a customer by the email they gave at checkout, so a
+ * subscription without one can never be addressed and is refused.
  */
 async function handlePOST(request: Request) {
   const payload = await getPayload({ config: configPromise })
@@ -33,45 +28,38 @@ async function handlePOST(request: Request) {
     return Response.json({ error: 'Requête invalide.' }, { status: 400 })
   }
 
-  const endpoint = body.endpoint?.trim()
-  const p256dh = body.keys?.p256dh?.trim()
-  const auth = body.keys?.auth?.trim()
+  const sub = parseSubscription(body)
+  if ('error' in sub) return Response.json({ error: sub.error }, { status: 400 })
 
-  if (!endpoint || !p256dh || !auth) {
-    return Response.json({ error: 'Abonnement incomplet.' }, { status: 400 })
-  }
-  // Guards against an arbitrary URL being stored and later contacted by the
-  // push sender once it exists.
-  if (!/^https:\/\//i.test(endpoint)) {
-    return Response.json({ error: 'Endpoint invalide.' }, { status: 400 })
+  const email = body.email?.trim().toLowerCase()
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return Response.json({ error: 'Email requis.' }, { status: 400 })
   }
 
-  const client = await payload.db.pool.connect()
+  // Same credential as /api/orders/track: the order number plus the email it
+  // was placed with. Without it, anyone could subscribe their own phone under a
+  // stranger's address and read that person's order updates.
+  const orderNumber = typeof body.orderNumber === 'string' ? body.orderNumber.trim().toUpperCase() : ''
+  if (!orderNumber) return Response.json({ error: 'Numéro de commande requis.' }, { status: 400 })
+
   try {
-    await client.query(
-      `INSERT INTO push_subscriptions
-         (endpoint, p256dh, auth, customer_email, user_agent, last_used_at, updated_at, created_at)
-       VALUES ($1, $2, $3, $4, $5, now(), now(), now())
-       ON CONFLICT (endpoint) DO UPDATE
-         SET p256dh = EXCLUDED.p256dh,
-             auth = EXCLUDED.auth,
-             customer_email = COALESCE(EXCLUDED.customer_email, push_subscriptions.customer_email),
-             last_used_at = now(),
-             updated_at = now()`,
-      [
-        endpoint,
-        p256dh,
-        auth,
-        body.email?.trim().toLowerCase() || null,
-        request.headers.get('user-agent')?.slice(0, 300) || null,
-      ],
+    const match = await payload.db.pool.query(
+      'SELECT 1 FROM orders WHERE order_number = $1 AND lower(customer_email) = $2 LIMIT 1',
+      [orderNumber, email],
     )
+    if (match.rowCount === 0) {
+      return Response.json({ error: 'Aucune commande ne correspond à ce numéro et cet email.' }, { status: 404 })
+    }
+
+    await upsertSubscription(payload, sub, {
+      audience: 'customer',
+      email,
+      userAgent: request.headers.get('user-agent'),
+    })
     return Response.json({ ok: true })
   } catch (err) {
     payload.logger.error({ err }, 'Abonnement push non enregistré')
     return Response.json({ error: "Impossible d'enregistrer l'abonnement." }, { status: 500 })
-  } finally {
-    client.release()
   }
 }
 

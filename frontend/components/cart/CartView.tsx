@@ -14,6 +14,7 @@ import { usePersistedFields } from "@/lib/usePersistedFields";
 import { saveTracking } from "@/lib/orders/trackingMemory";
 import { CouponField, type AppliedCoupon } from "@/components/cart/CouponField";
 import { PaymentBadges } from "@/components/layout/PaymentBadges";
+import { PushToggle } from "@/components/notifications/PushToggle";
 import { useCart } from "@/context/cart-context";
 import { routes } from "@/lib/routes";
 
@@ -383,6 +384,7 @@ export function CartView({
               {payment.bank.instructions && <p className="pay-bank-note">{payment.bank.instructions}</p>}
             </div>
           )}
+          <PushToggle audience="customer" email={email} orderNumber={orderNumber} />
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "center", marginTop: 18 }}>
             <Link
               href="/catalogue"
