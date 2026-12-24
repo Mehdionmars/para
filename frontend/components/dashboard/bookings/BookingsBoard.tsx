@@ -140,7 +140,13 @@ export function BookingsBoard({ bookings, today }: { bookings: Booking[]; today:
       toast.error("Rendez-vous non modifié", res.error);
       return;
     }
-    toast.success(`Rendez-vous ${BOOKING_STATUS_LABELS[status].toLowerCase()}`, `${booking.customerName} — ${booking.time}`);
+    // A customer with an email is told by the server; one without has only the
+    // phone, so the operator is reminded rather than left to assume.
+    const toTell = (status === "confirmed" || status === "cancelled") && !booking.customerEmail;
+    toast.success(
+      `Rendez-vous ${BOOKING_STATUS_LABELS[status].toLowerCase()}`,
+      `${booking.customerName} — ${booking.time}${toTell ? " · pas d'email : prévenez le client par téléphone ou WhatsApp" : ""}`,
+    );
     startTransition(() => router.refresh());
   }
 

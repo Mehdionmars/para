@@ -12,6 +12,11 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 // icon than the 15 KB multi-resolution .ico anyway.
 export const metadata: Metadata = {
   title: "Tableau de bord — Para d'Hiver",
+  // Needed to install the dashboard on a phone, which is what Web Push requires
+  // on iPhone: Safari only exposes push to a site added to the home screen.
+  manifest: "/dashboard.webmanifest",
+  icons: { apple: { url: "/apple-touch-icon.png", sizes: "180x180" } },
+  appleWebApp: { capable: true, title: "Para d'Hiver Pro", statusBarStyle: "default" },
 };
 
 /** Independent root layout: the admin dashboard is its own app (Tailwind,

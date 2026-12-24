@@ -45,6 +45,10 @@ import * as migration_20261013_100000_service_price_list from './20261013_100000
 import * as migration_20261013_110000_pages_posts_faqs from './20261013_110000_pages_posts_faqs';
 import * as migration_20261016_100000_bookings from './20261016_100000_bookings';
 import * as migration_20261016_120000_logo_footer_image from './20261016_120000_logo_footer_image';
+import * as migration_20261223_160000_push_audience from './20261223_160000_push_audience';
+import * as migration_20261223_170000_push_failure_tracking from './20261223_170000_push_failure_tracking';
+import * as migration_20261224_100000_booking_customer_notifications from './20261224_100000_booking_customer_notifications';
+import * as migration_20261224_130000_booking_reminder from './20261224_130000_booking_reminder';
 
 export const migrations = [
   {
@@ -286,5 +290,25 @@ export const migrations = [
     up: migration_20261016_120000_logo_footer_image.up,
     down: migration_20261016_120000_logo_footer_image.down,
     name: '20261016_120000_logo_footer_image'
+  },
+  {
+    up: migration_20261223_160000_push_audience.up,
+    down: migration_20261223_160000_push_audience.down,
+    name: '20261223_160000_push_audience'
+  },
+  {
+    up: migration_20261223_170000_push_failure_tracking.up,
+    down: migration_20261223_170000_push_failure_tracking.down,
+    name: '20261223_170000_push_failure_tracking'
+  },
+  {
+    up: migration_20261224_100000_booking_customer_notifications.up,
+    down: migration_20261224_100000_booking_customer_notifications.down,
+    name: '20261224_100000_booking_customer_notifications'
+  },
+  {
+    up: migration_20261224_130000_booking_reminder.up,
+    down: migration_20261224_130000_booking_reminder.down,
+    name: '20261224_130000_booking_reminder'
   },
 ];

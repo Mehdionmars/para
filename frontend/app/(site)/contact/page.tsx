@@ -9,6 +9,15 @@ export const metadata: Metadata = {
   title: "Contact — Para d'Hiver",
 };
 
+/**
+ * The store record carries "Horaires à compléter · —" until the pharmacy
+ * enters its real hours. Printed to a customer that reads as an unfinished
+ * page, so the line only appears once it says something. Same rule as the
+ * "Au comptoir" block, which hides itself while its address is a placeholder.
+ */
+const hasRealHours = (h: { days: string; hours: string }) =>
+  !/compléter/i.test(h.days) && h.hours.trim() !== "" && h.hours.trim() !== "—";
+
 export default async function ContactPage() {
   // Live: this page's whole job is telling people how to reach the pharmacy,
   // and a phone number corrected in the admin used to wait for a redeploy.
@@ -119,7 +128,7 @@ export default async function ContactPage() {
                 <span style={{ fontSize: 13.5, lineHeight: 1.6, opacity: 0.8 }}>{store.address}</span>
               </div>
 
-              {store.hours.map((h) => (
+              {store.hours.filter(hasRealHours).map((h) => (
                 <div key={h.days} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
                   <Clock aria-hidden="true" size={17} strokeWidth={1.6} style={{ color: "var(--pdh-plum)", flex: "none", marginTop: 2 }} />
                   <span style={{ fontSize: 13.5, lineHeight: 1.6, opacity: 0.8 }}>

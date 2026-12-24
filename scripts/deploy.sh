@@ -23,8 +23,9 @@
 #   3. Build the new images *before* touching the running ones, so a build
 #      failure costs nothing.
 #   4. Swap, then poll the end-to-end health probe for up to two minutes.
-#   5. Healthy: done. Not healthy: check the previous commit back out, rebuild,
-#      and exit non-zero so whatever ran this knows.
+#   5. Healthy: purge the content caches, and done. Not healthy: check the
+#      previous commit back out, rebuild, and exit non-zero so whatever ran
+#      this knows.
 #
 # ## What it deliberately does not do
 #
@@ -36,6 +37,7 @@
 #
 # Usage:  scripts/deploy.sh            deploy origin/main if CI is green
 #         scripts/deploy.sh --force    skip the CI check (an incident, not a habit)
+#         scripts/deploy.sh --purge    purge the content caches, and nothing else
 
 set -euo pipefail
 
@@ -51,6 +53,63 @@ log() { printf '[deploy %s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
 
 cd "$REPO_DIR"
+
+# ----------------------------------------------------------- cache purge
+# The build cannot read the CMS, so the new container starts with every page
+# pre-rendered from the snapshots in frontend/data — and, for the pages those
+# snapshots do not cover (/a-propos, /faq, the legal pages), as "document en
+# cours de publication", noindex. It keeps serving that until the content
+# caches expire, an hour later, or are purged. This purges them: the call the
+# CMS makes on every save (/api/revalidate), made for everything once the new
+# frontend is healthy.
+#
+# It runs inside the backend container, which holds REVALIDATE_SECRET and
+# reaches the storefront on the compose network, so the secret never passes
+# through this shell. One request per tag: the route refuses a request that
+# names any tag it does not know, and one tag that was renamed should not cost
+# the rest of the purge. Keep the list in step with ALLOWED_TAGS in
+# frontend/lib/storefront/revalidateTags.ts.
+#
+# Best effort inside a deploy. A failed purge is logged and nothing more —
+# never a reason to roll back: the caches expire on their own timer, the
+# degradation docker-compose.yml already documents.
+PURGE_TAGS="${PURGE_TAGS:-pages faqs posts site-chrome home navigation collections-page services stores theme payment-settings shipping-rules}"
+
+purge_content_cache() {
+  if docker compose exec -T -e PURGE_TAGS="$PURGE_TAGS" backend node -e '
+    const secret = (process.env.REVALIDATE_SECRET || "").trim();
+    const base = (process.env.STOREFRONT_INTERNAL_URL || "http://frontend:3000").replace(/\/$/, "");
+    if (!secret) { console.log("REVALIDATE_SECRET is not set in the backend container"); process.exit(2); }
+    (async () => {
+      let failed = 0;
+      for (const tag of process.env.PURGE_TAGS.split(/\s+/).filter(Boolean)) {
+        try {
+          const res = await fetch(base + "/api/revalidate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-revalidate-secret": secret },
+            body: JSON.stringify({ tags: [tag] }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (!res.ok) { failed++; console.log(tag + ": HTTP " + res.status); }
+        } catch (err) { failed++; console.log(tag + ": " + err.message); }
+      }
+      process.exit(failed ? 1 : 0);
+    })();
+  ' < /dev/null; then
+    log "content caches purged — pages read the CMS again"
+  else
+    log "WARN: the content-cache purge failed — pages stay on their build-time snapshot until their caches expire (about an hour)"
+    return 1
+  fi
+}
+
+# `--purge` runs it alone, by hand: after a deploy that did not purge (the one
+# that brings this script in still runs the previous version of it), or after
+# changing content outside the CMS. No lock: it only empties caches.
+if [ "${1:-}" = "--purge" ]; then
+  purge_content_cache
+  exit 0
+fi
 
 # Never two at once. A timer firing while a slow build is still running would
 # otherwise start a second deploy over the first.
@@ -141,6 +200,7 @@ healthy() {
 }
 
 if healthy; then
+  purge_content_cache || true
   log "healthy at ${target:0:7} — deploy complete"
   exit 0
 fi
@@ -152,6 +212,7 @@ git checkout --quiet -B "$BRANCH" "$current"
 docker compose up -d --build backend frontend jobs-tick
 
 if healthy; then
+  purge_content_cache || true
   die "rolled back to ${current:0:7}, which is healthy — ${target:0:7} needs fixing"
 fi
 die "rolled back to ${current:0:7} and it is STILL unhealthy — the fault is not the new commit; investigate now"

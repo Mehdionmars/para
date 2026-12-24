@@ -29,12 +29,21 @@ export const PushSubscriptions: CollectionConfig = {
     update: () => false,
   },
   admin: {
-    defaultColumns: ['customerEmail', 'userAgent', 'lastUsedAt', 'createdAt'],
-    description: 'Abonnements Web Push. Collectés dès maintenant, envoi non encore actif.',
+    defaultColumns: ['audience', 'customerEmail', 'userAgent', 'failureCount', 'lastUsedAt', 'createdAt'],
+    description: 'Abonnements Web Push (clients et équipe).',
     group: 'Commandes',
     useAsTitle: 'endpoint',
   },
   fields: [
+    {
+      name: 'audience',
+      type: 'text',
+      admin: { description: "« customer » (client, joint par email) ou « staff » (appareil de l'équipe)." },
+      defaultValue: 'customer',
+      index: true,
+      label: 'Destinataire',
+      required: true,
+    },
     {
       name: 'customerEmail',
       type: 'text',
@@ -66,6 +75,30 @@ export const PushSubscriptions: CollectionConfig = {
       name: 'lastUsedAt',
       type: 'date',
       label: 'Dernière utilisation',
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'failureCount',
+          type: 'number',
+          admin: { description: 'Échecs d’envoi consécutifs. Remis à zéro au premier envoi réussi.', readOnly: true },
+          defaultValue: 0,
+          label: 'Échecs consécutifs',
+        },
+        {
+          name: 'failingSince',
+          type: 'date',
+          admin: { description: 'Supprimé automatiquement après plusieurs jours d’échecs.', readOnly: true },
+          label: 'En échec depuis',
+        },
+      ],
+    },
+    {
+      name: 'lastError',
+      type: 'text',
+      admin: { readOnly: true },
+      label: 'Dernière erreur',
     },
   ],
   timestamps: true,

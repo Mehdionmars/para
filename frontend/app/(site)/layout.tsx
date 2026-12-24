@@ -3,6 +3,7 @@ import { draftMode } from "next/headers";
 import localFont from "next/font/local";
 import { Cairo, Comfortaa, Poppins } from "next/font/google";
 import { StoreProvider } from "@/context/store-provider";
+import { PushPopup } from "@/components/notifications/PushPopup";
 import { TopBar } from "@/components/layout/TopBar";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -280,6 +281,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <Footer columns={footerColumns} logo={logo} />
           <CartDrawer />
           <Toast />
+          <PushPopup />
           <FloatingActions />
           {/* Not in the Storefront Builder preview: it opens on every page
               load, and the preview reloads on every edit. */}

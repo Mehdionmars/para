@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest } from 'payload'
 
 import { runSql, sql } from '../db/exec'
 import { emailProvider } from './providers'
+import { pushToStaff } from './push'
 import type { StockNotificationEvent } from './types'
 
 /**
@@ -189,6 +190,18 @@ export async function notifyStockChange({
       // that produced it.
       payload.logger.error({ err }, `Alerte stock ${event} non enregistrée pour le produit ${change.productId}`)
     }
+  }
+
+  // The phone rings for the two events that need acting on, like the email.
+  // Only when a row was actually created: a replay of the same crossing
+  // inserts nothing and must not push again.
+  if (created > 0 && event !== 'BACK_IN_STOCK') {
+    pushToStaff(payload, {
+      body: message,
+      tag: `stock-${change.productId}`,
+      title,
+      url: `${(process.env.ADMIN_URL || '').replace(/\/+$/, '')}/dashboard/inventory`,
+    })
   }
 
   return { created, event }

@@ -15,6 +15,13 @@ export const NOTIFICATION_EVENTS = [
   'BACK_IN_STOCK',
   // A customer asked for a service appointment — see lib/notifications/booking.ts.
   'BOOKING_REQUESTED',
+  // What the customer is told about their own appointment — see
+  // lib/notifications/bookingCustomer.ts.
+  'BOOKING_RECEIVED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_CANCELLED',
+  'BOOKING_RESCHEDULED',
+  'BOOKING_REMINDER',
 ] as const
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
@@ -22,10 +29,22 @@ export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
 export const STOCK_EVENTS = ['LOW_STOCK', 'OUT_OF_STOCK', 'BACK_IN_STOCK'] as const
 export type StockNotificationEvent = (typeof STOCK_EVENTS)[number]
 
-/** Order-lifecycle events. Stock and booking alerts carry their own copy (they
- * describe a product or an appointment, not an order) and never go through
- * the order templates. */
-export type OrderNotificationEvent = Exclude<NotificationEvent, StockNotificationEvent | 'BOOKING_REQUESTED'>
+export const BOOKING_CUSTOMER_EVENTS = [
+  'BOOKING_RECEIVED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_CANCELLED',
+  'BOOKING_RESCHEDULED',
+  'BOOKING_REMINDER',
+] as const
+export type BookingCustomerEvent = (typeof BOOKING_CUSTOMER_EVENTS)[number]
+
+/** Order-lifecycle events. Stock alerts, the shop's booking alert and the
+ * customer's booking messages carry their own copy (they describe a product
+ * or an appointment, not an order) and never go through the order templates. */
+export type OrderNotificationEvent = Exclude<
+  NotificationEvent,
+  StockNotificationEvent | BookingCustomerEvent | 'BOOKING_REQUESTED'
+>
 
 export const NOTIFICATION_CHANNELS = ['email', 'whatsapp', 'push', 'internal'] as const
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number]
@@ -58,6 +77,15 @@ export const STATUS_EVENT: Partial<Record<OrderStatus, OrderNotificationEvent>> 
   shipped: 'ORDER_SHIPPED',
 }
 
+/** One line of the order as the customer bought it: name, variant and unit
+ * price are the snapshot taken at checkout, not the product's current data. */
+export type OrderLine = {
+  name: string
+  price: number
+  quantity: number
+  variant?: string | null
+}
+
 /** The data every template and provider receives. Amounts are snapshots from
  * the order row — no pricing is ever recomputed here. */
 export type NotificationContext = {
@@ -70,6 +98,12 @@ export type NotificationContext = {
   itemCount: number
   status: OrderStatus
   event: OrderNotificationEvent
+  /** What was bought, for the email's recap. Absent when the order was not
+   * loaded with its items; the email then shows the totals only. */
+  lines?: OrderLine[]
+  subtotal?: number
+  discount?: number
+  shipping?: number
 }
 
 export type DeliveryResult =

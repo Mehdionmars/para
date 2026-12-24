@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { fetchFaqs } from "@/lib/storefront/faqs";
 import { fetchPublishedPageSlugs } from "@/lib/storefront/institutional";
 import { fetchPosts } from "@/lib/storefront/posts";
 import { absoluteUrl } from "@/lib/storefront/seo";
@@ -43,10 +44,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: absoluteUrl("/coffrets-et-cadeaux"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/rituels"), lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: absoluteUrl("/services"), lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/preoccupations"), lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/conseils"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: absoluteUrl("/scanner-ordonnance"), lastModified: now, changeFrequency: "yearly", priority: 0.5 },
     { url: absoluteUrl("/contact"), lastModified: now, changeFrequency: "yearly", priority: 0.6 },
   ];
 
-  const [publishedSlugs, posts] = await Promise.all([fetchPublishedPageSlugs(), fetchPosts(200)]);
+  const [publishedSlugs, posts, faqGroups] = await Promise.all([
+    fetchPublishedPageSlugs(),
+    fetchPosts(200),
+    fetchFaqs(),
+  ]);
+
+  // /faq marks itself noindex while it has no question, so it is listed under
+  // the same condition — the two cannot disagree.
+  const faq: MetadataRoute.Sitemap =
+    faqGroups.length > 0
+      ? [{ url: absoluteUrl("/faq"), lastModified: now, changeFrequency: "monthly", priority: 0.5 }]
+      : [];
 
   const institutional: MetadataRoute.Sitemap = publishedSlugs.map((slug) => ({
     url: absoluteUrl(`/${slug}`),
@@ -68,5 +83,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ]
       : [];
 
-  return [...staticRoutes, ...institutional, ...blog];
+  return [...staticRoutes, ...institutional, ...faq, ...blog];
 }

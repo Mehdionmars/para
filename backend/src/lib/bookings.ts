@@ -54,13 +54,21 @@ function weekday(date: string): number {
   return new Date(`${date}T12:00:00Z`).getUTCDay()
 }
 
-function addDays(date: string, days: number): string {
+export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
 
-const slotMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+export const slotMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+
+/** "2026-10-17" → "samedi 17 octobre". Read as a calendar day, never shifted
+ * by the server's zone. */
+export function formatBookingDate(date: string): string {
+  return new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', timeZone: 'UTC', weekday: 'long' }).format(
+    new Date(`${date}T12:00:00Z`),
+  )
+}
 
 /** The next BOOKING_DAYS_AHEAD open days, starting today. Today is left out
  * once its last slot has passed. */

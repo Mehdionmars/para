@@ -2,7 +2,9 @@ import configPromise from '@payload-config'
 import { getPayload, type Payload } from 'payload'
 
 import { serverError } from '../../../../lib/apiError'
+import { queueBookingReminders } from '../../../../lib/notifications/bookingReminders'
 import { emailProvider, pushProvider, whatsappProvider } from '../../../../lib/notifications/providers'
+import { purgeStaleSubscriptions } from '../../../../lib/notifications/push'
 import { MAX_ATTEMPTS, retryNotificationDelivery } from '../../../../lib/notifications/retry'
 
 export const maxDuration = 60
@@ -54,7 +56,27 @@ const API_LOG_RETENTION_DAYS = 30
 
 type TickResult = {
   notifications: { attempted: number; failed: number; sent: number }
-  purged: { apiLogs: number; idempotencyKeys: number; rateLimits: number }
+  purged: { apiLogs: number; idempotencyKeys: number; pushSubscriptions: number; rateLimits: number }
+  reminders: { queued: number }
+}
+
+/**
+ * Queues the appointment reminders that have come due, so that the drain just
+ * below sends them in this same tick.
+ *
+ * Before the drain, and never in its way: a failure here is logged and the
+ * messages already owed still go out. Skipped when no email can be delivered —
+ * the rows would only pile up, and a reminder that waits for a provider
+ * is out of date by the time it gets one.
+ */
+async function queueReminders(payload: Payload): Promise<TickResult['reminders']> {
+  if (!emailProvider.isConfigured()) return { queued: 0 }
+  try {
+    return await queueBookingReminders({ payload })
+  } catch (err) {
+    payload.logger.error({ err }, 'Rappels de rendez-vous : balayage échoué')
+    return { queued: 0 }
+  }
 }
 
 /**
@@ -107,6 +129,12 @@ async function drainNotifications(payload: Payload): Promise<TickResult['notific
         WHERE channel::text = ANY($1::text[])
           AND status IN ('pending', 'failed')
           AND COALESCE(attempts, 0) < $2
+          -- Lease: a row attempted in the last two minutes is either being
+          -- delivered right now (service.ts and retry.ts stamp it before sending)
+          -- or has just failed. Skipping it is what stops the drain from sending
+          -- the same message in parallel with the call that is still in flight, and
+          -- spaces retries out instead of burning all attempts in three ticks.
+          AND (last_attempt_at IS NULL OR last_attempt_at < now() - interval '2 minutes')
           -- Only rows that can actually resolve a recipient, mirroring the
           -- fallback chain in notifications/retry.ts. A row with nowhere to
           -- go returns 'no-recipient' WITHOUT consuming an attempt, so it
@@ -197,13 +225,14 @@ async function purge(payload: Payload): Promise<TickResult['purged']> {
     return {
       apiLogs: logs.rowCount ?? 0,
       idempotencyKeys,
+      pushSubscriptions: await purgeStaleSubscriptions(payload),
       rateLimits: limits.rowCount ?? 0,
     }
   } catch (err) {
     // A failed purge is a housekeeping problem, not a reason to fail the
     // tick — the notification drain above has already done the useful work.
     payload.logger.error({ err }, 'Purge de rétention échouée')
-    return { apiLogs: 0, idempotencyKeys: 0, rateLimits: 0 }
+    return { apiLogs: 0, idempotencyKeys: 0, pushSubscriptions: 0, rateLimits: 0 }
   } finally {
     client.release()
   }
@@ -224,17 +253,18 @@ async function handlePOST(request: Request) {
   const payload = await getPayload({ config: configPromise })
 
   try {
+    const reminders = await queueReminders(payload)
     const notifications = await drainNotifications(payload)
     const purged = await purge(payload)
 
     // Logged as one structured line so a scheduler's history doubles as a
     // record of what the background work has been doing.
     payload.logger.info(
-      { notifications, purged },
+      { notifications, purged, reminders },
       `Tick: ${notifications.sent} notification(s) envoyée(s), ${notifications.failed} échec(s)`,
     )
 
-    return Response.json({ notifications, ok: true, purged } satisfies TickResult & { ok: true })
+    return Response.json({ notifications, ok: true, purged, reminders } satisfies TickResult & { ok: true })
   } catch (err) {
     return serverError({ context: 'Tick des jobs échoué', err, payload })
   }

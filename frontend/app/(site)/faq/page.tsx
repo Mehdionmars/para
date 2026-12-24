@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   return {
     title: `${TITLE} — Para d'Hiver`,
-    description: "Livraison, paiement, suivi de commande, retours : les réponses aux questions les plus posées.",
+    description: "Livraison, paiement, suivi de commande : les réponses aux questions les plus posées.",
     alternates: { canonical: absoluteUrl("/faq") },
     openGraph: {
       title: `${TITLE} — Para d'Hiver`,
@@ -56,7 +56,7 @@ export default async function FaqPage() {
       <Breadcrumb items={[{ label: "FAQ" }]} />
       <PageHeader
         title={TITLE}
-        lede="Livraison, paiement, suivi de commande, retours — et si vous ne trouvez pas, écrivez-nous."
+        lede="Livraison, paiement, suivi de commande — et si vous ne trouvez pas, écrivez-nous."
       />
 
       <ProseColumn>

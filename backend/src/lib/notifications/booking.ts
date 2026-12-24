@@ -1,6 +1,8 @@
 import type { Payload } from 'payload'
+import { formatBookingDate } from '../bookings'
 import { runSql, sql } from '../db/exec'
 import { emailProvider } from './providers'
+import { pushToStaff } from './push'
 
 /**
  * Tells the shop a customer asked for an appointment: one entry in the
@@ -26,12 +28,7 @@ export type BookingAlert = {
 
 const recipient = () => process.env.BOOKING_ALERT_EMAIL?.trim() || process.env.STOCK_ALERT_EMAIL?.trim() || ''
 
-/** "2026-10-17" → "samedi 17 octobre". */
-export function formatBookingDate(date: string): string {
-  return new Intl.DateTimeFormat('fr-MA', { day: 'numeric', month: 'long', timeZone: 'UTC', weekday: 'long' }).format(
-    new Date(`${date}T12:00:00Z`),
-  )
-}
+export { formatBookingDate }
 
 function copy(alert: BookingAlert): { title: string; message: string } {
   const when = `${formatBookingDate(alert.date)} à ${alert.time}`
@@ -74,6 +71,12 @@ export async function notifyBookingRequested(payload: Payload, alert: BookingAle
 
       if (channel === 'internal') {
         await runSql({ payload }, sql`UPDATE notifications SET status = 'sent', sent_at = now(), updated_at = now() WHERE id = ${id}`)
+        pushToStaff(payload, {
+          body: message.split('\n')[0],
+          tag: `booking-${alert.bookingId}`,
+          title: 'Nouveau rendez-vous',
+          url: `${(process.env.ADMIN_URL || '').replace(/\/+$/, '')}/dashboard/bookings`,
+        })
         continue
       }
 
