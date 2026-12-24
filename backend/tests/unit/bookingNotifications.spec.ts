@@ -1,12 +1,20 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { casablancaNow } from '@/lib/bookings'
 import { buildBookingEmail, bookingEmailContent, SHOP_MAP_URL } from '@/lib/notifications/bookingEmail'
 import {
   bookingChange,
   bookingDedupeKey,
   bookingSnapshot,
+  isReminderWindowOpen,
   readSnapshot,
+  REMINDER_CUTOFF_MINUTES,
+  REMINDER_HOUR,
+  reminderClosesAt,
+  reminderOccurrence,
+  reminderOpensAt,
   slotHasPassed,
+  toldSinceWindowOpened,
   type BookingDoc,
   type BookingSnapshot,
 } from '@/lib/notifications/bookingEvents'
@@ -215,7 +223,8 @@ describe('Rendez-vous — instantané conservé avec le message', () => {
 })
 
 describe('Rendez-vous — créneau déjà passé', () => {
-  // 24 décembre 2026, 12:00 UTC = 13:00 à Casablanca.
+  // 24 décembre 2026, 12:00 UTC : 12:00 ou 13:00 à Casablanca selon la base de
+  // fuseaux de la machine. Les attentes ci-dessous valent pour les deux.
   const now = new Date('2026-12-24T12:00:00Z')
 
   it('un créneau du jour qui n’a pas commencé est à venir, un créneau commencé est passé', () => {
@@ -292,6 +301,28 @@ describe('Rendez-vous — ce que dit chaque email', () => {
     expect(c.rows).toContainEqual({ label: 'Ancien créneau', strike: true, value: 'Samedi 26 décembre à 15:30' })
   })
 
+  it('rappel : redit la date, l’heure et le lieu avec l’itinéraire, et le numéro pour un empêchement', () => {
+    const c = bookingEmailContent('BOOKING_REMINDER', snap())
+    expect(c.subject).toBe('Rappel de votre rendez-vous : samedi 26 décembre à 15:30')
+    expect(c.heading).toBe('Rappel de votre rendez-vous')
+    expect(c.badge).toEqual({ label: 'Rappel', tone: 'confirmed' })
+    expect(c.message).toBe(
+      "Nous vous rappelons votre rendez-vous chez Para d'Hiver, à Aïn Sebaâ, le samedi 26 décembre à 15:30.",
+    )
+    expect(c.slot).toBe('Samedi 26 décembre · 15:30')
+    expect(c.rows).toEqual([
+      { label: 'Service', value: 'Soin du visage' },
+      { label: 'Lieu', value: "Para d'Hiver, 4A Allée des Amandiers, Aïn Sebaâ, Casablanca 20000" },
+    ])
+    expect(c.cta).toEqual({ label: "Voir l'itinéraire", url: SHOP_MAP_URL })
+    expect(c.closing).toBe('Un empêchement ? Prévenez-nous au 06 19 96 90 07.')
+  })
+
+  it('rappel : nomme toujours la date, jamais « demain » — une relance peut partir après minuit', () => {
+    const c = bookingEmailContent('BOOKING_REMINDER', snap())
+    expect(JSON.stringify(c)).not.toMatch(/demain|aujourd/i)
+  })
+
   it('sans service connu, aucune ligne « Service » vide', () => {
     const c = bookingEmailContent('BOOKING_CONFIRMED', snap({ serviceTitle: '' }))
     expect(c.rows.map((r) => r.label)).toEqual(['Lieu'])
@@ -355,6 +386,19 @@ describe('Rendez-vous — mise en page de l’email', () => {
     expect(mail('BOOKING_RECEIVED').html).not.toContain('max-width:340px')
   })
 
+  it('un rappel a son badge, son gabarit et le même bouton d’itinéraire que la confirmation', () => {
+    const m = mail('BOOKING_REMINDER')
+    expect(m.template).toBe('booking-reminder')
+    expect(m.subject).toBe('Rappel de votre rendez-vous : samedi 26 décembre à 15:30')
+    expect(m.html).toContain('>Rappel<')
+    expect(m.html).toContain('>Rappel de votre rendez-vous<')
+    expect(m.html).toContain("Voir l'itinéraire")
+    expect(m.html).toContain('href="tel:+212619969007"')
+    expect(m.text).toContain('RAPPEL')
+    expect(m.text).toContain('Samedi 26 décembre · 15:30')
+    expect(m.text).toContain('06 19 96 90 07')
+  })
+
   it('un rendez-vous annulé a son créneau barré, et un bouton pour en reprendre un', () => {
     const html = mail('BOOKING_CANCELLED', snap({ previousStatus: 'confirmed' })).html!
     expect(html).toMatch(/class="slot"[^>]*text-decoration:line-through/)
@@ -395,11 +439,11 @@ describe('Rendez-vous — mise en page de l’email', () => {
     expect(mail().html).toMatch(/display:none[^>]*>Samedi 26 décembre à 15:30 · Soin du visage/)
   })
 
-  it('ne promet rien d’inventé : ni horaires d’ouverture, ni « 7j/7 »', () => {
+  it('ne promet rien d’inventé : ni horaires d’ouverture, ni « 7j/7 », ni réponse par email', () => {
     for (const event of BOOKING_CUSTOMER_EVENTS) {
       const m = mail(event, snap({ previousStatus: 'pending' }))
-      expect(m.html).not.toMatch(/7j\/7|24h|ouvert/i)
-      expect(m.text).not.toMatch(/7j\/7|24h|ouvert/i)
+      expect(m.html).not.toMatch(/7j\/7|24h|ouvert|pondez|pondant/i)
+      expect(m.text).not.toMatch(/7j\/7|24h|ouvert|pondez|pondant/i)
     }
   })
 
@@ -421,5 +465,158 @@ describe('Rendez-vous — mise en page de l’email', () => {
 describe('Notifications — les nouveaux événements sont déclarés', () => {
   it('sont dans la liste qui nourrit l’énumération de la base', () => {
     for (const event of BOOKING_CUSTOMER_EVENTS) expect(NOTIFICATION_EVENTS).toContain(event)
+  })
+
+  it('le rappel en fait partie : sans cela la base refuserait la ligne', () => {
+    expect(BOOKING_CUSTOMER_EVENTS).toContain('BOOKING_REMINDER')
+    expect(NOTIFICATION_EVENTS).toContain('BOOKING_REMINDER')
+  })
+})
+
+/**
+ * L'instant où l'horloge du magasin affiche `local` ("AAAA-MM-JJTHH:MM").
+ * Trouvé par essai plutôt qu'en supposant un décalage : Casablanca a été à UTC+1
+ * puis à UTC+0 selon les années, et ce que reçoit une date dépend de la version
+ * de la base de fuseaux horaires de la machine.
+ */
+const shop = (local: string): Date => {
+  const date = local.slice(0, 10)
+  const minutes = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16))
+  for (const offset of [60, 0, -60, 120]) {
+    const at = new Date(Date.parse(`${date}T00:00:00Z`) + (minutes - offset) * 60_000)
+    const wall = casablancaNow(at)
+    if (wall.date === date && wall.minutes === minutes) return at
+  }
+  throw new Error(`Heure de Casablanca introuvable : ${local}`)
+}
+
+describe('Rappel — la fenêtre d’envoi', () => {
+  // Samedi 26 décembre, 15:30. Le rappel est dû de 18:00 le vendredi jusqu’à
+  // 13:30 le samedi, deux heures avant.
+  const slot = { date: '2026-12-26', time: '15:30' }
+  const open = (local: string, s = slot) => isReminderWindowOpen(s, shop(local))
+
+  it('s’ouvre à 18:00 la veille, pas une minute avant', () => {
+    expect(open('2026-12-25T17:59')).toBe(false)
+    expect(open('2026-12-25T18:00')).toBe(true)
+  })
+
+  it('reste ouverte toute la nuit, jusqu’au matin du rendez-vous', () => {
+    expect(open('2026-12-25T23:59')).toBe(true)
+    expect(open('2026-12-26T00:00')).toBe(true)
+    expect(open('2026-12-26T08:00')).toBe(true)
+  })
+
+  it('se ferme deux heures avant : à 13:30 encore ouverte, à 13:31 fermée', () => {
+    expect(open('2026-12-26T13:30')).toBe(true)
+    expect(open('2026-12-26T13:31')).toBe(false)
+    expect(open('2026-12-26T15:30')).toBe(false)
+    expect(open('2026-12-26T16:00')).toBe(false)
+  })
+
+  it('ne s’ouvre pas plus tôt que la veille', () => {
+    expect(open('2026-12-24T20:00')).toBe(false)
+    expect(open('2026-12-25T09:00')).toBe(false)
+  })
+
+  it('un rendez-vous tôt le matin ferme tôt : 09:30 → 07:30', () => {
+    const early = { date: '2026-12-26', time: '09:30' }
+    expect(open('2026-12-26T07:30', early)).toBe(true)
+    expect(open('2026-12-26T07:31', early)).toBe(false)
+  })
+
+  it('lit l’heure de Casablanca, pas celle du serveur', () => {
+    // En juillet 2026 Casablanca est à UTC+1 dans toutes les versions de la base
+    // de fuseaux : 17:30 UTC y est 18:30 (ouverte), 16:30 UTC y est 17:30 (fermée).
+    const july = { date: '2026-07-16', time: '15:30' }
+    expect(isReminderWindowOpen(july, new Date('2026-07-15T17:30:00Z'))).toBe(true)
+    expect(isReminderWindowOpen(july, new Date('2026-07-15T16:30:00Z'))).toBe(false)
+  })
+
+  it('« la veille » franchit la fin du mois et de l’année', () => {
+    const newYear = { date: '2027-01-01', time: '10:00' }
+    expect(open('2026-12-31T17:59', newYear)).toBe(false)
+    expect(open('2026-12-31T18:00', newYear)).toBe(true)
+  })
+
+  it('la veille d’un lundi est le dimanche : le rappel part même un jour de fermeture', () => {
+    expect(open('2026-12-27T18:00', { date: '2026-12-28', time: '10:00' })).toBe(true)
+  })
+
+  it('annonce les bornes que le code applique', () => {
+    expect(REMINDER_HOUR).toBe(18)
+    expect(REMINDER_CUTOFF_MINUTES).toBe(120)
+    // De 18:00 à 13:30 : dix-neuf heures et demie.
+    expect(reminderClosesAt(slot.date, slot.time) - reminderOpensAt(slot.date)).toBe(19.5 * 60)
+  })
+})
+
+describe('Rappel — déjà prévenu depuis 18:00 la veille', () => {
+  const date = '2026-12-26'
+
+  it('sans message précédent, rien ne tient lieu de rappel', () => {
+    expect(toldSinceWindowOpened(date, null)).toBe(false)
+  })
+
+  it('une confirmation d’avant 18:00 la veille ne tient pas lieu de rappel', () => {
+    expect(toldSinceWindowOpened(date, shop('2026-12-20T10:00'))).toBe(false)
+    expect(toldSinceWindowOpened(date, shop('2026-12-25T10:00'))).toBe(false)
+    expect(toldSinceWindowOpened(date, shop('2026-12-25T17:59'))).toBe(false)
+  })
+
+  it('une confirmation ou un déplacement à partir de 18:00 la veille en tient lieu', () => {
+    expect(toldSinceWindowOpened(date, shop('2026-12-25T18:00'))).toBe(true)
+    expect(toldSinceWindowOpened(date, shop('2026-12-25T21:30'))).toBe(true)
+    expect(toldSinceWindowOpened(date, shop('2026-12-26T08:00'))).toBe(true)
+  })
+
+  it('lit l’heure de Casablanca, pas celle du serveur', () => {
+    // Même repère qu'au-dessus : juillet 2026, Casablanca à UTC+1.
+    expect(toldSinceWindowOpened('2026-07-16', new Date('2026-07-15T17:30:00Z'))).toBe(true)
+    expect(toldSinceWindowOpened('2026-07-16', new Date('2026-07-15T16:30:00Z'))).toBe(false)
+  })
+})
+
+describe('Rappel — clé d’idempotence', () => {
+  const key = (id: number, slot: { date: string; time: string }) =>
+    bookingDedupeKey(id, { event: 'BOOKING_REMINDER', occurrence: reminderOccurrence(slot) })
+
+  const saturday = { date: '2026-12-26', time: '15:30' }
+
+  it('est une clé par créneau : le balayage de chaque minute n’en produit qu’une', () => {
+    expect(key(7, saturday)).toBe('booking:7:BOOKING_REMINDER:2026-12-26T15:30:email')
+    expect(key(7, { ...saturday })).toBe(key(7, saturday))
+  })
+
+  it('un rendez-vous déplacé reçoit son propre rappel pour son nouveau créneau', () => {
+    expect(key(7, { date: '2026-12-28', time: '10:00' })).not.toBe(key(7, saturday))
+    expect(key(7, { date: '2026-12-26', time: '10:00' })).not.toBe(key(7, saturday))
+  })
+
+  it('distingue les rendez-vous, et ne recoupe aucun autre message', () => {
+    expect(key(8, saturday)).not.toBe(key(7, saturday))
+    const confirmed = bookingChange({
+      doc: booking({ status: 'confirmed' }),
+      operation: 'update',
+      previousDoc: booking({ status: 'pending', updatedAt: V1 }),
+    })!
+    expect(bookingDedupeKey(7, confirmed)).not.toBe(key(7, saturday))
+  })
+
+  it('aucune sauvegarde ne produit de rappel : il vient du balayage, pas d’un changement', () => {
+    const statuses = ['pending', 'confirmed', 'done', 'cancelled']
+    for (const to of statuses) {
+      expect(bookingChange({ doc: booking({ status: to }), operation: 'create' })?.event).not.toBe('BOOKING_REMINDER')
+      for (const from of statuses) {
+        for (const time of ['15:30', '10:00']) {
+          const change = bookingChange({
+            doc: booking({ status: to, time }),
+            operation: 'update',
+            previousDoc: booking({ status: from, time: '15:30', updatedAt: V1 }),
+          })
+          expect(change?.event).not.toBe('BOOKING_REMINDER')
+        }
+      }
+    }
   })
 })

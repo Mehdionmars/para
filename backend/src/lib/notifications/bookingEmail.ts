@@ -125,6 +125,21 @@ export function bookingEmailContent(event: BookingCustomerEvent, s: BookingSnaps
         slot,
         subject: `Rendez-vous déplacé : ${when}`,
       }
+
+    // Sent the evening before (see bookingReminders.ts), but written with the
+    // date and never with "demain": a retry can deliver it after midnight.
+    case 'BOOKING_REMINDER':
+      return {
+        badge: { label: 'Rappel', tone: 'confirmed' },
+        closing: `Un empêchement ? Prévenez-nous au ${SHOP.phone}.`,
+        cta: itinerary,
+        heading: 'Rappel de votre rendez-vous',
+        message: `Nous vous rappelons votre rendez-vous chez Para d'Hiver, à Aïn Sebaâ, le ${when}.`,
+        preheader: `${capitalise(when)}${s.serviceTitle ? ` · ${s.serviceTitle}` : ''}`,
+        rows: [...service, place],
+        slot,
+        subject: `Rappel de votre rendez-vous : ${when}`,
+      }
   }
 }
 

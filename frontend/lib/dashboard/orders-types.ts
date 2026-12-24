@@ -212,6 +212,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   BOOKING_CANCELLED: "Rendez-vous annulé",
   BOOKING_CONFIRMED: "Rendez-vous confirmé",
   BOOKING_RECEIVED: "Demande de rendez-vous reçue",
+  BOOKING_REMINDER: "Rappel de rendez-vous",
   BOOKING_REQUESTED: "Nouveau rendez-vous",
   BOOKING_RESCHEDULED: "Rendez-vous déplacé",
   LOW_STOCK: "Stock faible",

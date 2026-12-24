@@ -28,7 +28,9 @@ import { BOOKING_CUSTOMER_EVENTS, type BookingCustomerEvent, type EmailPayload, 
  *
  * A message about an appointment is never delivered once the appointment has
  * started: the row is closed as failed instead, so it neither goes out late
- * nor is picked up again.
+ * nor is picked up again. A reminder is held to more than that: it describes
+ * the appointment as it stands when it goes out, so it is closed too if the
+ * booking was cancelled or moved after the reminder was queued.
  */
 
 export const MAX_ATTEMPTS = 3
@@ -65,6 +67,28 @@ function bookingMessageOf(row: Row): { event: BookingCustomerEvent; snapshot: Bo
   if (!(BOOKING_CUSTOMER_EVENTS as readonly string[]).includes(row.type)) return null
   const snapshot = readSnapshot(row.metadata)
   return snapshot ? { event: row.type as BookingCustomerEvent, snapshot } : null
+}
+
+/** Closes a message that must not go out: failed, at the attempt ceiling, which
+ * is what keeps the drain from selecting it again. */
+async function closeUnsent(payload: Payload, id: number, error: string): Promise<RetryOutcome> {
+  await runSql(
+    { payload },
+    sql`UPDATE notifications
+           SET status = 'failed', error = ${error}, attempts = ${MAX_ATTEMPTS}, updated_at = now()
+         WHERE id = ${id} AND status IN ('pending', 'failed')`,
+  )
+  return { attempts: MAX_ATTEMPTS, error, ok: false, reason: 'delivery-failed', status: 'failed' }
+}
+
+/** Whether the booking a reminder was written for is still confirmed, on the
+ * same slot. Unlike the other messages, which say what was decided, a reminder
+ * says what is true now. */
+async function bookingStillHolds(payload: Payload, snapshot: BookingSnapshot): Promise<boolean> {
+  const current = (
+    await runSql({ payload }, sql`SELECT status, date, "time" FROM bookings WHERE id = ${snapshot.bookingId}`)
+  )[0]
+  return current?.status === 'confirmed' && current.date === snapshot.date && current.time === snapshot.time
 }
 
 /**
@@ -131,14 +155,10 @@ export async function retryNotificationDelivery({
   // keeps the drain from selecting it again.
   const booking = bookingMessageOf(row)
   if (booking && slotHasPassed(booking.snapshot)) {
-    const error = 'Rendez-vous passé : message non envoyé.'
-    await runSql(
-      { payload },
-      sql`UPDATE notifications
-             SET status = 'failed', error = ${error}, attempts = ${MAX_ATTEMPTS}, updated_at = now()
-           WHERE id = ${id} AND status IN ('pending', 'failed')`,
-    )
-    return { attempts: MAX_ATTEMPTS, error, ok: false, reason: 'delivery-failed', status: 'failed' }
+    return closeUnsent(payload, id, 'Rendez-vous passé : message non envoyé.')
+  }
+  if (booking?.event === 'BOOKING_REMINDER' && !(await bookingStillHolds(payload, booking.snapshot))) {
+    return closeUnsent(payload, id, 'Rendez-vous annulé ou déplacé : rappel non envoyé.')
   }
 
   const nextAttempt = attempts + 1
