@@ -9,6 +9,7 @@ import {
   mismatchResponse,
   type IdempotencyClaim,
 } from '../../../lib/idempotency'
+import { notifyNewOrderStaff } from '../../../lib/notifications/orderAlert'
 import { notifyOrderEvent } from '../../../lib/notifications/service'
 import { notifyStockChange } from '../../../lib/notifications/stock'
 import { serverError } from '../../../lib/apiError'
@@ -608,6 +609,24 @@ async function handlePOST(request: Request) {
     await notifyOrderEvent({ defer: true, event: 'ORDER_CREATED', order, payload }).catch((err) =>
       payload.logger.error({ err }, `Notification ORDER_CREATED non enregistrée pour ${order.orderNumber}`),
     )
+
+    // The shop's own copy. The call above tells the customer and fills the
+    // dashboard inbox; this is the one that reaches the owner's mailbox when
+    // nobody has the dashboard open. Deferred for the same reason, and it
+    // swallows its own errors — see lib/notifications/orderAlert.ts.
+    await notifyNewOrderStaff({
+      alert: {
+        customerEmail: email.toLowerCase(),
+        customerName: String(order.customerName || 'Client'),
+        customerPhone: order.customerPhone ?? null,
+        itemCount: (order.items ?? []).reduce((n, i) => n + (Number(i?.quantity) || 0), 0),
+        orderId: order.id,
+        orderNumber: String(order.orderNumber || `#${order.id}`),
+        total: Number(order.total) || 0,
+      },
+      defer: true,
+      payload,
+    })
 
     // Audit rows reference the order, so a movement can always be traced back
     // to why the stock left. Written after the order exists precisely so they
