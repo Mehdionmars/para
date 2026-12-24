@@ -1,0 +1,476 @@
+[
+  {
+    "slug": "micellar-solution-nettoyant-visage-hydratant",
+    "name": "Micellar Solution Nettoyant visage hydratant",
+    "ean": "8429420163577",
+    "files": []
+  },
+  {
+    "slug": "essential-cleansing-huile-nettoyante-visage",
+    "name": "Essential Cleansing Huile Nettoyante visage",
+    "ean": "8429420223783",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-salicylic-renewal-s-rum-double-action-anti-imperfections-et-anti-rides",
+    "name": "Isdinceutics Salicylic Renewal",
+    "ean": "8429420243385",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-melaclear-s-rum-anti-taches-base-d-acide-tranexamique",
+    "name": "Isdinceutics Melaclear",
+    "ean": "8429420268180",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-retinal-intense-s-rum-de-nuit-base-de-r-tinald-hyde",
+    "name": "Isdinceutics Retinal Intense",
+    "ean": "8429420237018",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-flavo-c-puissant-s-rum-antioxydant",
+    "name": "Isdinceutics Flavo-C",
+    "ean": "8429420156616",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-hyaluronic-concentrate-s-rum-l-ger-ultra-hydratant",
+    "name": "Isdinceutics Hyaluronic Concentrate",
+    "ean": "8429420202955",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-flavo-c-forte-s-rum-anti-ge-intense-avec-15-de-vitamine-c-pure-et-fra-che",
+    "name": "Isdinceutics Flavo-C Forte",
+    "ean": "8429420220799",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-flavo-c-forte-3-flacons-s-rum-anti-ge-intense-avec-15-de-vitamine-c-pure-et-fra-che",
+    "name": "Isdinceutics Flavo-C Forte 3 flacons",
+    "ean": "8429420225114",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-glicoisdin-8-soft-cr-me-effet-peeling-pour-le-visage",
+    "name": "Isdinceutics Glicoisdin 8 Soft",
+    "ean": "8429420175341",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-glicoisdin-25-intense-gel-effet-peeling-pour-le-visage",
+    "name": "Isdinceutics Glicoisdin 25 Intense",
+    "ean": "8429420175327",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-glicoisdin-15-moderate-gel-effet-peeling-pour-le-visage",
+    "name": "Isdinceutics Glicoisdin 15 Moderate",
+    "ean": "8429420175310",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-a-g-e-reverse-day-cr-me-de-jour-remodelante-la-triple-action-anti-ge",
+    "name": "Isdinceutics A.G.E. Reverse Day",
+    "ean": "8470001812353",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-a-g-e-reverse-night-cr-me-de-nuit-anti-ge-base-de-m-latonine",
+    "name": "Isdinceutics A.G.E. Reverse Night",
+    "ean": "8429420180635",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-hyaluronic-moisture-peaux-grasses-mixtes",
+    "name": "Isdinceutics Hyaluronic Moisture Peaux Grasses à Mixtes",
+    "ean": "8429420223707",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-hyaluronic-moisture-peaux-sensibles",
+    "name": "Isdinceutics Hyaluronic Moisture Peaux Sensibles",
+    "ean": "8429420223585",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-hyaluronic-moisture-peaux-normales-s-ches",
+    "name": "Isdinceutics Hyaluronic Moisture Peaux Normales à Sèches",
+    "ean": "8429420223554",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-instant-flash-s-rum-visage-effet-lifting-imm-diat",
+    "name": "Isdinceutics Instant Flash",
+    "ean": "8429420165472",
+    "files": []
+  },
+  {
+    "slug": "isdinceutics-auriderm-cr-me-de-soin-base-de-vitamine-k-oxyde",
+    "name": "Isdinceutics Auriderm",
+    "ean": "8429420155299",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-magic-glow-spf-50-protection-solaire-visage",
+    "name": "Fotoprotector Fusion Water MAGIC GLOW SPF 50",
+    "ean": "8429420307247",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-magic-spf-50-cr-me-solaire-visage",
+    "name": "Fotoprotector Fusion Water MAGIC SPF 50",
+    "ean": "8429420107526",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-magic-urban-spf-30-cr-me-solaire-visage",
+    "name": "Fotoprotector Fusion Water MAGIC Urban SPF 30",
+    "ean": "8429420200647",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-magic-light-spf-50-cr-me-solaire-visage-teint-e-ultra-l-g-re",
+    "name": "Fotoprotector Fusion Water MAGIC Light SPF 50",
+    "ean": "8429420231504",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-color-medium-spf-50-cr-me-solaire-visage-teint-e-ultra-l-g-re",
+    "name": "Fotoprotector Fusion Water Color Medium SPF 50",
+    "ean": "8429420160576",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-water-color-bronze-spf-50-cr-me-solaire-visage-teint-e-ultra-l-g-re",
+    "name": "Fotoprotector Fusion Water Color Bronze SPF 50",
+    "ean": "8429420250208",
+    "files": []
+  },
+  {
+    "slug": "fusion-water-magic-repair-spf-50-cr-me-solaire-visage-anti-ge-ultra-l-g-re",
+    "name": "Fusion Water MAGIC Repair SPF 50",
+    "ean": "8429420281561",
+    "files": []
+  },
+  {
+    "slug": "fusion-water-magic-repair-color-spf-50-cr-me-solaire-visage-teint-e-anti-ge-ultra-l-g-re",
+    "name": "Fusion Water MAGIC Repair Color SPF 50",
+    "ean": "8429420206014",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-fusion-fluid-mineral-spf-50-cran-solaire-fluide-avec-filtres-physiques",
+    "name": "Fotoprotector Fusion Fluid MINERAL SPF 50",
+    "ean": "8470001674258",
+    "files": []
+  },
+  {
+    "slug": "fotoultra-100-spot-prevent-spf-50-50ml-cr-me-solaire-tr-s-haute-protection",
+    "name": "Fotoultra 100 Spot Prevent SPF 50+ 50ml",
+    "ean": "8429420122635",
+    "files": []
+  },
+  {
+    "slug": "fotoultra-100-active-unify-spf-50-cran-solaire-l-effet-d-pigmentant",
+    "name": "Fotoultra 100 Active Unify SPF 50+",
+    "ean": "8429420093577",
+    "files": []
+  },
+  {
+    "slug": "fotoultra-100-active-unify-color-spf-50-cran-solaire-l-effet-d-pigmentant",
+    "name": "Fotoultra 100 Active Unify COLOR SPF 50+",
+    "ean": "8429420160644",
+    "files": []
+  },
+  {
+    "slug": "fusion-water-magic-by-alcaraz-spf-50-protection-solaire-visage",
+    "name": "Fusion Water MAGIC by Alcaraz SPF 50",
+    "ean": "8429420291317",
+    "files": []
+  },
+  {
+    "slug": "fotoultra-redness-spf-50-cr-me-solaire-visage-pour-les-peaux-sensibles",
+    "name": "Fotoultra Redness SPF 50",
+    "ean": "8429420245297",
+    "files": []
+  },
+  {
+    "slug": "fotoultra-100-solar-allergysolar-allergy-protect-spf-50-cran-solaire-haute-protection",
+    "name": "Fotoultra 100 Solar AllergySolar Allergy Protect SPF 50+",
+    "ean": "8429420280113",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-compact-arena-spf50-couverture-naturelle-longue-dur-e",
+    "name": "Fotoprotector ISDIN Compact Arena SPF50+",
+    "ean": "8470001716125",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-invisible-stick-spf-50-cr-me-solaire-invisible-en-stick",
+    "name": "Fotoprotector ISDIN Invisible Stick SPF 50",
+    "ean": "8429420280885",
+    "files": []
+  },
+  {
+    "slug": "post-solar-isdin-after-sun-spray-cr-me-apr-s-soleil-en-spray",
+    "name": "Post-solar ISDIN After Sun Spray",
+    "ean": "8429420211285",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-hydro-lotion-spf-50-lotion-huile-solaire-pour-le-corps-biphasique",
+    "name": "Fotoprotector ISDIN Hydro Lotion SPF 50",
+    "ean": "8429420192249",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-hydro-oil-spf-30-lotion-huile-solaire-pour-le-corps-biphasique",
+    "name": "Fotoprotector ISDIN Hydro Oil SPF 30",
+    "ean": "8429420184176",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-transparent-spray-wet-skin-spf-50-cran-solaire-transparent",
+    "name": "Fotoprotector ISDIN Transparent Spray Wet Skin SPF 50",
+    "ean": "8429420187948",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-fusion-gel-sport-spf-50-cr-me-solaire-corps-en-gel-ultra-l-g-re-pour-les-sportifs",
+    "name": "Fotoprotector ISDIN Fusion Gel Sport SPF 50",
+    "ean": "8429420207004",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-gel-cr-me-spf-50-la-cr-me-solaire-corps-tout-terrain",
+    "name": "Fotoprotector ISDIN Gel Crème SPF 50",
+    "ean": "8470003331180",
+    "files": []
+  },
+  {
+    "slug": "fusion-water-magic-pediatrics-spf-50-cr-me-solaire-ultra-l-g-re-pour-enfants",
+    "name": "Fusion Water MAGIC Pediatrics SPF 50",
+    "ean": "8429420138872",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-mineral-baby-pediatrics-spf-50-cr-me-solaire-100-min-rale-pour-enfants",
+    "name": "Fotoprotector ISDIN Mineral Baby Pediatrics SPF 50",
+    "ean": "8429420122581",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-transparent-spray-wet-skin-pediatrics-spf-50-cr-me-solaire-corps-en-spray-pour-enfants",
+    "name": "Fotoprotector ISDIN Transparent Spray Wet Skin Pediatrics SPF 50",
+    "ean": "8470001674241",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-lotion-spray-pediatrics-spf-50-cr-me-solaire-corps-hydratante-en-spray-pour-enfants",
+    "name": "Fotoprotector ISDIN Lotion Spray Pediatrics SPF 50",
+    "ean": "8429420196919",
+    "files": []
+  },
+  {
+    "slug": "fotoprotector-isdin-gel-cream-pediatrics-spf-50-la-cr-me-solaire-corps-tout-terrain-pour-toute-la-famille",
+    "name": "Fotoprotector ISDIN Gel Cream Pediatrics SPF 50",
+    "ean": "8429420245822",
+    "files": []
+  },
+  {
+    "slug": "eryfotona-night-s-rum-de-nuit",
+    "name": "Eryfotona® Night",
+    "ean": "8429420285033",
+    "files": []
+  },
+  {
+    "slug": "eryfotona-ak-nmsc-fluid-spf100-cr-me-solaire-fluide",
+    "name": "Eryfotona AK-NMSC Fluid SPF100+",
+    "ean": "8429420070875",
+    "files": []
+  },
+  {
+    "slug": "acniben-nettoyant-matifiant-gel-pour-le-visage-et-le-corps",
+    "name": "Acniben® Nettoyant matifiant",
+    "ean": "8429420227590",
+    "files": []
+  },
+  {
+    "slug": "acniben-nettoyant-purifiant-mousse-faciale",
+    "name": "Acniben® Nettoyant purifiant",
+    "ean": "8470003245913",
+    "files": []
+  },
+  {
+    "slug": "acniben-contr-le-de-la-brillance-et-des-boutons-gel-cr-me-pour-le-visage",
+    "name": "Acniben® Contrôle de la brillance et des boutons",
+    "ean": "8470003245920",
+    "files": []
+  },
+  {
+    "slug": "acniben-concentr-nuit-s-rum-de-nuit-au-r-tinald-hyde-pour-les-peaux-grasses",
+    "name": "Acniben® Concentré Nuit",
+    "ean": "8429420236844",
+    "files": []
+  },
+  {
+    "slug": "acniben-on-the-go-des-lingettes-pour-le-visage-qui-minimisent-les-imperfections-de-la-peau",
+    "name": "Acniben® On the Go",
+    "ean": "8470001509833",
+    "files": []
+  },
+  {
+    "slug": "acniben-masque-visage-purifiant",
+    "name": "Acniben® Masque Visage Purifiant",
+    "ean": "8429420236868",
+    "files": []
+  },
+  {
+    "slug": "acniben-corps-spray-pour-le-corps",
+    "name": "Acniben® Corps",
+    "ean": "8470001806475",
+    "files": []
+  },
+  {
+    "slug": "cicapost-cr-me-pour-am-liorer-l-apparence-des-cicatrices",
+    "name": "Cicapost",
+    "ean": "8470002043961",
+    "files": []
+  },
+  {
+    "slug": "protector-labial-baume-l-vres-spf-30-baume-l-vres-usage-quotidien",
+    "name": "Protector Labial Baume à lèvres SPF 30",
+    "ean": "8429420135444",
+    "files": []
+  },
+  {
+    "slug": "protector-labial-baume-l-vres-hv-spf-30-baume-l-vres-avec-une-protection-lev-e-pour-les-l-vres-hypersensibles",
+    "name": "Protector Labial Baume à lèvres HV SPF 30",
+    "ean": "8470003855181",
+    "files": []
+  },
+  {
+    "slug": "protector-labial-baume-l-vres-spf-50-baume-l-vres-tr-s-haute-protection-pour-une-utilisation-dans-des-conditions-extr-mes",
+    "name": "Protector Labial Baume à lèvres SPF 50+",
+    "ean": "8429420137974",
+    "files": []
+  },
+  {
+    "slug": "isdin-woman-hydratant-intime-vulvaire",
+    "name": "ISDIN WOMAN Hydratant intime vulvaire",
+    "ean": "8470001527950",
+    "files": []
+  },
+  {
+    "slug": "isdin-woman-raffermissant-cr-me-corporelle-raffermissante-qui-remod-le-et-tonifie-la-peau",
+    "name": "ISDIN WOMAN Raffermissant",
+    "ean": "8429420220461",
+    "files": []
+  },
+  {
+    "slug": "isdin-woman-hygi-ne-intime-gel-intime-qui-aide-neutraliser-les-odeurs-et-soulager-les-d-mangeaisons",
+    "name": "ISDIN WOMAN Hygiène intime",
+    "ean": "847000156745",
+    "files": []
+  },
+  {
+    "slug": "isdin-woman-anti-vergetures-cr-me-pour-le-corps-qui-aide-pr-venir-et-att-nuer-les-vergetures",
+    "name": "ISDIN Woman Anti-vergetures",
+    "ean": "8429420220447",
+    "files": []
+  },
+  {
+    "slug": "nutradeica-shampooing-cheveux-secs-nettoyage-et-soin-des-cheveux-et-du-cuir-chevelu-avec-pellicules-s-ches",
+    "name": "Nutradeica® Shampooing Cheveux secs",
+    "ean": "8429420174863",
+    "files": []
+  },
+  {
+    "slug": "nutradeica-shampooing-anti-pelliculaire-cheveux-gras-nettoyage-et-soin-des-cheveux-et-du-cuir-chevelu-avec-pellicules-grasses",
+    "name": "Nutradeica® Shampooing Anti-pelliculaire Cheveux gras",
+    "ean": "8429420219175",
+    "files": []
+  },
+  {
+    "slug": "daylisdin-shampooing-ultra-doux-nettoyage-et-soin-quotidiens-doux-qui-respectent-les-cheveux-et-le-cuir-chevelu",
+    "name": "Daylisdin® Shampooing Ultra doux",
+    "ean": "8429420174894",
+    "files": []
+  },
+  {
+    "slug": "psorisdin-shampooing-anti-desquamative-traitement",
+    "name": "Psorisdin® Shampooing Anti Desquamative Traitement",
+    "ean": "8429420174870",
+    "files": []
+  },
+  {
+    "slug": "lambdapil-shampoing-anti-chute-aide-r-duire-la-perte-excessive-de-cheveux-et-augmenter-la-densit-capillaire",
+    "name": "Lambdapil® Shampoing Anti-chute                                                                          Aide à réduire la perte excessive de cheveux et à augmenter la densité capillaire.",
+    "ean": "8429420174849",
+    "files": []
+  },
+  {
+    "slug": "ureadin-ultra-10-lotion-plus-hydratation-maximale",
+    "name": "Ureadin Ultra 10 Lotion Plus",
+    "ean": "8429420104518",
+    "files": []
+  },
+  {
+    "slug": "ureadin-ultra-20-cr-me-ultra-hydratante-r-tablit-la-douceur-de-votre-peau-et-limine-les-asp-rit-s-et-rugosit-s",
+    "name": "Ureadin Ultra 20 Crème ultra-hydratante",
+    "ean": "8429420104563",
+    "files": []
+  },
+  {
+    "slug": "ureadin-ultra-30-cr-me-molliente-r-duit-les-zones-paissies-r-tablissant-la-douceur-de-la-peau",
+    "name": "Ureadin Ultra 30 Crème émolliente",
+    "ean": "8429420104570",
+    "files": []
+  },
+  {
+    "slug": "ureadin-ultra-40-gel-huile-exfoliant-exfoliation-intense-des-callosit-s-et-r-duction-en-douceur-des-ongles-paissis",
+    "name": "Ureadin Ultra 40 Gel Huile exfoliant",
+    "ean": "8429420104679",
+    "files": []
+  },
+  {
+    "slug": "ureadin-manos-protect-cr-me-mains-cr-me-pour-les-mains-prot-ge-hydrate-et-apaise-la-peau",
+    "name": "Ureadin Manos Protect Crème mains",
+    "ean": "8470002098749",
+    "files": []
+  },
+  {
+    "slug": "ureadin-manos-repair-cr-me-mains-cr-me-pour-les-mains-r-pare-hydrate-et-apaise-la-peau",
+    "name": "Ureadin Manos Repair Crème mains",
+    "ean": "8470002610736",
+    "files": []
+  },
+  {
+    "slug": "nutratopic-pro-amp-cr-me-visage-peaux-atopiques-renforce-la-premi-re-ligne-de-d-fense-de-la-peau",
+    "name": "Nutratopic Pro-AMP Crème visage Peaux Atopiques",
+    "ean": "8429420165595",
+    "files": []
+  },
+  {
+    "slug": "nutratopic-pro-amp-cr-me-emolliente-peaux-atopiques-hydrate-et-apaise-la-peau-atopique",
+    "name": "Nutratopic Pro-AMP Crème Emolliente Peaux Atopiques",
+    "ean": "8470002006454",
+    "files": []
+  },
+  {
+    "slug": "nutratopic-lotion-emolliente-peaux-atopiques-hydrate-et-apaise-la-peau-atopique",
+    "name": "Nutratopic Lotion Emolliente Peaux Atopiques",
+    "ean": "8429420166547",
+    "files": []
+  },
+  {
+    "slug": "nutratopic-pro-amp-gel-de-bain-emollient-peaux-atopiques-hygi-ne-quotidienne-l-g-re-sans-irritation-ni-d-mangeaison",
+    "name": "Nutratopic Pro-AMP Gel de Bain Emollient Peaux Atopiques",
+    "ean": "8429420166561",
+    "files": []
+  }
+]
