@@ -47,6 +47,7 @@ import * as migration_20261016_100000_bookings from './20261016_100000_bookings'
 import * as migration_20261016_120000_logo_footer_image from './20261016_120000_logo_footer_image';
 import * as migration_20261223_160000_push_audience from './20261223_160000_push_audience';
 import * as migration_20261223_170000_push_failure_tracking from './20261223_170000_push_failure_tracking';
+import * as migration_20261224_100000_booking_customer_notifications from './20261224_100000_booking_customer_notifications';
 
 export const migrations = [
   {
@@ -298,5 +299,10 @@ export const migrations = [
     up: migration_20261223_170000_push_failure_tracking.up,
     down: migration_20261223_170000_push_failure_tracking.down,
     name: '20261223_170000_push_failure_tracking'
+  },
+  {
+    up: migration_20261224_100000_booking_customer_notifications.up,
+    down: migration_20261224_100000_booking_customer_notifications.down,
+    name: '20261224_100000_booking_customer_notifications'
   },
 ];

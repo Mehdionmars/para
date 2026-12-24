@@ -1,10 +1,12 @@
 import type { Payload } from 'payload'
 
 import { runSql, sql } from '../db/exec'
+import { buildBookingEmail } from './bookingEmail'
+import { readSnapshot, slotHasPassed, type BookingSnapshot } from './bookingEvents'
 import { buildOrderContext, buildOrderEmail } from './orderEmail'
 import { emailProvider, whatsappProvider } from './providers'
 import { deliverPush, trackingUrl } from './push'
-import type { EmailPayload, OrderNotificationEvent } from './types'
+import { BOOKING_CUSTOMER_EVENTS, type BookingCustomerEvent, type EmailPayload, type OrderNotificationEvent } from './types'
 
 /**
  * Re-attempts delivery of an existing notification.
@@ -19,9 +21,14 @@ import type { EmailPayload, OrderNotificationEvent } from './types'
  * created, no stock moves. The only writes are to this one row's delivery
  * fields.
  *
- * The one thing it redraws is the customer's order email, from the order
- * itself: the checkout defers that message to this path, so it has to arrive
- * looking like the one sent inline.
+ * The one thing it redraws is the customer's email, so that it arrives looking
+ * like the one sent inline: an order's from the order itself (the checkout
+ * defers that message to this path), an appointment's from the snapshot stored
+ * with the row — never from the live booking, which may have moved on.
+ *
+ * A message about an appointment is never delivered once the appointment has
+ * started: the row is closed as failed instead, so it neither goes out late
+ * nor is picked up again.
  */
 
 export const MAX_ATTEMPTS = 3
@@ -47,7 +54,17 @@ type Row = {
   order_id: number | null
   recipient_ref: string | null
   recipient_type: string | null
+  metadata: unknown
   type: string
+}
+
+/** The appointment message a row carries: which event, and the appointment it
+ * was written about. Null for every other row. */
+function bookingMessageOf(row: Row): { event: BookingCustomerEvent; snapshot: BookingSnapshot } | null {
+  if (row.recipient_type !== 'customer') return null
+  if (!(BOOKING_CUSTOMER_EVENTS as readonly string[]).includes(row.type)) return null
+  const snapshot = readSnapshot(row.metadata)
+  return snapshot ? { event: row.type as BookingCustomerEvent, snapshot } : null
 }
 
 /**
@@ -76,7 +93,8 @@ export async function retryNotificationDelivery({
 }): Promise<RetryOutcome> {
   const rows = (await runSql(
     { payload },
-    sql`SELECT id, channel, status, attempts, title, message, customer_email, order_id, recipient_ref, recipient_type, type
+    sql`SELECT id, channel, status, attempts, title, message, customer_email, order_id, recipient_ref, recipient_type,
+               metadata, type
           FROM notifications WHERE id = ${id}`,
   )) as unknown as Row[]
 
@@ -107,6 +125,22 @@ export async function retryNotificationDelivery({
 
   if (!recipient) return { ok: false, reason: 'no-recipient' }
 
+  // An appointment message that missed its moment is closed, not sent late: a
+  // confirmation for a slot already gone, or a cancellation of last week's
+  // request, would only confuse. Closing it at the attempt ceiling is what
+  // keeps the drain from selecting it again.
+  const booking = bookingMessageOf(row)
+  if (booking && slotHasPassed(booking.snapshot)) {
+    const error = 'Rendez-vous passé : message non envoyé.'
+    await runSql(
+      { payload },
+      sql`UPDATE notifications
+             SET status = 'failed', error = ${error}, attempts = ${MAX_ATTEMPTS}, updated_at = now()
+           WHERE id = ${id} AND status IN ('pending', 'failed')`,
+    )
+    return { attempts: MAX_ATTEMPTS, error, ok: false, reason: 'delivery-failed', status: 'failed' }
+  }
+
   const nextAttempt = attempts + 1
 
   // Claims this attempt before contacting anyone. The UPDATE only matches while
@@ -135,13 +169,14 @@ export async function retryNotificationDelivery({
 
   if (row.channel === 'email') {
     result = await emailProvider.send(
-      (await orderEmailFor(payload, row, recipient)) ?? {
-        data: { type: row.type },
-        subject,
-        template: row.type.toLowerCase().replace(/_/g, '-'),
-        text,
-        to: recipient,
-      },
+      (await orderEmailFor(payload, row, recipient)) ??
+        (booking ? buildBookingEmail(booking.event, booking.snapshot, recipient) : null) ?? {
+          data: { type: row.type },
+          subject,
+          template: row.type.toLowerCase().replace(/_/g, '-'),
+          text,
+          to: recipient,
+        },
     )
   } else if (row.channel === 'whatsapp') {
     result = await whatsappProvider.send({ phone: recipient, template: row.type.toLowerCase(), variables: {} })

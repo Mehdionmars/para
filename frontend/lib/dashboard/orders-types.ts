@@ -209,7 +209,11 @@ export const MAX_DELIVERY_ATTEMPTS = 3;
 
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   BACK_IN_STOCK: "Retour en stock",
+  BOOKING_CANCELLED: "Rendez-vous annulé",
+  BOOKING_CONFIRMED: "Rendez-vous confirmé",
+  BOOKING_RECEIVED: "Demande de rendez-vous reçue",
   BOOKING_REQUESTED: "Nouveau rendez-vous",
+  BOOKING_RESCHEDULED: "Rendez-vous déplacé",
   LOW_STOCK: "Stock faible",
   ORDER_CANCELLED: "Commande annulée",
   ORDER_CONFIRMED: "Commande confirmée",

@@ -57,6 +57,10 @@ function isSlotTaken(err: unknown): boolean {
  * the dashboard. The slot is checked against the calendar here and against
  * other bookings by the database (bookings_slot_held_idx), so two requests
  * for the same slot cannot both succeed.
+ *
+ * The shop is alerted below. The customer's own "request received" email, when
+ * they gave an address, is queued by the Bookings collection hook on the same
+ * transaction as the booking — see lib/notifications/bookingEvents.ts.
  */
 async function handlePOST(request: Request) {
   let body: BookingBody

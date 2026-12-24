@@ -2,6 +2,8 @@ import type { CollectionConfig } from 'payload'
 
 import { adminOrManager, isStaff, staffOnlyInAdmin } from '../access/roles'
 import { BOOKING_SLOTS, BOOKING_STATUS_OPTIONS } from '../lib/bookings'
+import { notifyBookingCustomer } from '../lib/notifications/bookingCustomer'
+import { bookingChange } from '../lib/notifications/bookingEvents'
 
 /**
  * A service appointment.
@@ -15,6 +17,11 @@ import { BOOKING_SLOTS, BOOKING_STATUS_OPTIONS } from '../lib/bookings'
  * unique index on (service, date, time) over pending and confirmed rows does
  * that in the database (migration 20261016_100000_bookings), so it holds
  * under concurrent requests. Cancelling a booking frees its slot.
+ *
+ * The customer is told by email when their request is received, confirmed,
+ * cancelled, or its slot moved — whoever makes the change (the dashboard, the
+ * admin, a booking taken by phone). See lib/notifications/bookingEvents.ts for
+ * the rules and bookingCustomer.ts for how the message is queued.
  */
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
@@ -109,6 +116,25 @@ export const Bookings: CollectionConfig = {
           if (service) data.serviceTitle = service.title
         }
         return data
+      },
+    ],
+    afterChange: [
+      /**
+       * The message to the customer.
+       *
+       * Written to the notifications outbox on this save's own transaction, so
+       * it exists if and only if the change does; /api/jobs/tick sends it. It
+       * never fails the save — the confirmation the operator just clicked must
+       * not depend on the mail provider or on this insert (see bookingCustomer.ts).
+       */
+      async ({ doc, operation, previousDoc, req }) => {
+        if (operation !== 'create' && operation !== 'update') return
+        const change = bookingChange({ doc, operation, previousDoc })
+        if (!change) return
+
+        await notifyBookingCustomer({ booking: doc, change, payload: req.payload, req }).catch((err) =>
+          req.payload.logger.error({ err }, `Message client ${change.event} échoué pour le rendez-vous ${doc?.id}`),
+        )
       },
     ],
   },

@@ -1102,7 +1102,11 @@ export interface Notification {
     | 'LOW_STOCK'
     | 'OUT_OF_STOCK'
     | 'BACK_IN_STOCK'
-    | 'BOOKING_REQUESTED';
+    | 'BOOKING_REQUESTED'
+    | 'BOOKING_RECEIVED'
+    | 'BOOKING_CONFIRMED'
+    | 'BOOKING_CANCELLED'
+    | 'BOOKING_RESCHEDULED';
   channel: 'email' | 'whatsapp' | 'push' | 'internal';
   /**
    * « pending » signifie composée mais non délivrée — typiquement aucun provider configuré pour ce canal.
