@@ -15,6 +15,12 @@ export const NOTIFICATION_EVENTS = [
   'BACK_IN_STOCK',
   // A customer asked for a service appointment — see lib/notifications/booking.ts.
   'BOOKING_REQUESTED',
+  // What the customer is told about their own appointment — see
+  // lib/notifications/bookingCustomer.ts.
+  'BOOKING_RECEIVED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_CANCELLED',
+  'BOOKING_RESCHEDULED',
 ] as const
 
 export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
@@ -22,10 +28,21 @@ export type NotificationEvent = (typeof NOTIFICATION_EVENTS)[number]
 export const STOCK_EVENTS = ['LOW_STOCK', 'OUT_OF_STOCK', 'BACK_IN_STOCK'] as const
 export type StockNotificationEvent = (typeof STOCK_EVENTS)[number]
 
-/** Order-lifecycle events. Stock and booking alerts carry their own copy (they
- * describe a product or an appointment, not an order) and never go through
- * the order templates. */
-export type OrderNotificationEvent = Exclude<NotificationEvent, StockNotificationEvent | 'BOOKING_REQUESTED'>
+export const BOOKING_CUSTOMER_EVENTS = [
+  'BOOKING_RECEIVED',
+  'BOOKING_CONFIRMED',
+  'BOOKING_CANCELLED',
+  'BOOKING_RESCHEDULED',
+] as const
+export type BookingCustomerEvent = (typeof BOOKING_CUSTOMER_EVENTS)[number]
+
+/** Order-lifecycle events. Stock alerts, the shop's booking alert and the
+ * customer's booking messages carry their own copy (they describe a product
+ * or an appointment, not an order) and never go through the order templates. */
+export type OrderNotificationEvent = Exclude<
+  NotificationEvent,
+  StockNotificationEvent | BookingCustomerEvent | 'BOOKING_REQUESTED'
+>
 
 export const NOTIFICATION_CHANNELS = ['email', 'whatsapp', 'push', 'internal'] as const
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number]

@@ -118,9 +118,14 @@ export function ReservationView({ service }: { service: Omit<Service, "icon"> })
           </strong>{" "}
           est bien enregistrée.
         </p>
-        <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.7, margin: "0 0 30px" }}>
+        <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.7, margin: email.trim() ? "0 0 10px" : "0 0 30px" }}>
           Nous vous appelons au {phone} pour la confirmer. Le créneau vous est réservé en attendant.
         </p>
+        {email.trim() && (
+          <p style={{ fontSize: 14, lineHeight: 1.7, opacity: 0.7, margin: "0 0 30px" }}>
+            Un récapitulatif part à <strong>{email.trim()}</strong>, puis un second email dès que le rendez-vous est confirmé.
+          </p>
+        )}
         <Link
           href="/services"
           className="btn-plum"
@@ -234,7 +239,14 @@ export function ReservationView({ service }: { service: Omit<Service, "icon"> })
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,320px),1fr))", gap: 14 }}>
               <Field label="Nom complet" placeholder="Sarah Benkirane" value={name} onChange={setName} required />
               <Field label="Téléphone" placeholder="06 12 34 56 78" value={phone} onChange={setPhone} type="tel" required />
-              <Field label="Email (optionnel)" placeholder="vous@exemple.ma" value={email} onChange={setEmail} type="email" />
+              <Field
+                label="Email (optionnel)"
+                hint="Pour recevoir la confirmation de votre rendez-vous par email."
+                placeholder="vous@exemple.ma"
+                value={email}
+                onChange={setEmail}
+                type="email"
+              />
               <Field label="Précision (optionnel)" placeholder="Peau réactive, allergie…" value={note} onChange={setNote} />
             </div>
           </div>
@@ -305,6 +317,7 @@ export function ReservationView({ service }: { service: Omit<Service, "icon"> })
 
 function Field({
   label,
+  hint,
   placeholder,
   value,
   onChange,
@@ -312,6 +325,7 @@ function Field({
   required = false,
 }: {
   label: string;
+  hint?: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
@@ -331,9 +345,15 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         className="field-input"
         style={{ height: 46, borderRadius: 12, padding: "0 16px", fontSize: 13.5 }}
       />
+      {hint && (
+        <span id={`${id}-hint`} style={{ fontSize: 11.5, lineHeight: 1.5, opacity: 0.55 }}>
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

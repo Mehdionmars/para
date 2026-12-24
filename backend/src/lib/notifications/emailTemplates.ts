@@ -20,7 +20,7 @@ import type { NotificationContext, OrderLine, OrderNotificationEvent } from './t
  * — some clients show it, and spam filters weigh its absence.
  */
 
-const BRAND = {
+export const BRAND = {
   border: '#E6D9C8',
   brown: '#5A3B28',
   cream: '#F7EEE5',
@@ -33,7 +33,7 @@ const BRAND = {
   tealDeep: '#00718A',
 } as const
 
-const SHOP = {
+export const SHOP = {
   address: '4A Allée des Amandiers, Aïn Sebaâ, Casablanca 20000',
   instagram: 'https://instagram.com/paradhiver',
   phone: '06 19 96 90 07',
@@ -43,11 +43,11 @@ const SHOP = {
 
 /** Absolute and PNG: most mail clients do not render SVG, and none resolve a
  * relative path. Twice the displayed size so it stays sharp on a phone. */
-const LOGO_URL = 'https://res.cloudinary.com/draqxinrp/image/upload/w_192,f_png/para-dhiver/logo-transparent.png'
+export const LOGO_URL = 'https://res.cloudinary.com/draqxinrp/image/upload/w_192,f_png/para-dhiver/logo-transparent.png'
 
 /** Escapes interpolated values. A customer name is user-supplied and ends up
  * inside markup — never trust it raw. */
-function esc(value: string): string {
+export function esc(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -55,12 +55,12 @@ function esc(value: string): string {
     .replace(/"/g, '&quot;')
 }
 
-function storefrontUrl(path = ''): string {
+export function storefrontUrl(path = ''): string {
   const base = (process.env.FRONTEND_URL || 'https://paradhiver.ma').replace(/\/$/, '')
   return `${base}${path}`
 }
 
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+export const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** "Bonjour Amina," — or a bare "Bonjour," when no real name was given (the
  * checkout stores the word "client" in that case, which reads badly). */
